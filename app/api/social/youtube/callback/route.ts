@@ -42,9 +42,13 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
+  let stage = "callback_start";
+
   try {
+    stage = "create_supabase_session";
     const supabase = await createClient();
 
+    stage = "verify_user_session";
     const {
       data: { user },
       error: authError,
@@ -104,6 +108,7 @@ export async function GET(request: NextRequest) {
       return finish("configuration_error");
     }
 
+    stage = "exchange_google_authorization_code";
     const tokenResponse = await fetch(
       "https://oauth2.googleapis.com/token",
       {
@@ -149,12 +154,14 @@ export async function GET(request: NextRequest) {
       return finish("token_error");
     }
 
+    stage = "parse_google_token_response";
     const tokens = await tokenResponse.json();
 
     if (!tokens.access_token) {
       return finish("token_missing");
     }
 
+    stage = "fetch_youtube_channel";
     const channelResponse = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
       {
@@ -169,6 +176,7 @@ export async function GET(request: NextRequest) {
       return finish("channel_error");
     }
 
+    stage = "parse_youtube_channel";
     const channelData = await channelResponse.json();
     const channel = channelData.items?.[0];
 
@@ -186,6 +194,7 @@ if (!supabaseUrl || !serviceRoleKey) {
   return finish("database_configuration_error");
 }
 
+stage = "create_supabase_admin_client";
 const admin = createAdminClient(
   supabaseUrl,
   serviceRoleKey,
@@ -197,6 +206,7 @@ const admin = createAdminClient(
   }
 );
 
+stage = "save_social_profile";
 const { error: saveError } = await admin
   .from("social_accounts")
   .upsert(
@@ -217,6 +227,7 @@ if (saveError) {
   return finish("database_error");
 }
 
+stage = "read_existing_refresh_token";
 const { data: previousTokens, error: previousTokenError } = await admin
   .from("social_oauth_tokens")
   .select("encrypted_refresh_token")
@@ -229,6 +240,7 @@ if (previousTokenError) {
   return finish("token_storage_error");
 }
 
+stage = "encrypt_oauth_tokens";
 const encryptedRefreshToken = tokens.refresh_token
   ? encryptOAuthToken(tokens.refresh_token)
   : previousTokens?.encrypted_refresh_token ?? null;
@@ -245,6 +257,7 @@ const expiresAt =
     ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
     : null;
 
+stage = "save_encrypted_oauth_tokens";
 const { error: tokenSaveError } = await admin
   .from("social_oauth_tokens")
   .upsert(
@@ -266,6 +279,7 @@ if (tokenSaveError) {
   return finish("token_storage_error");
 }
 
+stage = "activate_social_profile";
 const { error: activateError } = await admin
   .from("social_accounts")
   .update({ status: "connected" })
@@ -279,7 +293,12 @@ if (activateError) {
 
 return finish("connected");
 
-  } catch {
+  } catch (error) {
+    console.error("YouTube OAuth callback exception", {
+      stage,
+      name: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : "Non-Error exception",
+    });
     return finish("unexpected_error");
   }
 }
