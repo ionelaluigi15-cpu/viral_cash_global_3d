@@ -217,6 +217,29 @@ if (saveError) {
   return finish("database_error");
 }
 
+const { data: previousTokens, error: previousTokenError } = await admin
+  .from("social_oauth_tokens")
+  .select("encrypted_refresh_token")
+  .eq("user_id", user.id)
+  .eq("platform", "youtube")
+  .maybeSingle();
+
+if (previousTokenError) {
+  console.error("YouTube token vault read failed:", previousTokenError.code);
+  return finish("token_storage_error");
+}
+
+const encryptedRefreshToken = tokens.refresh_token
+  ? encryptOAuthToken(tokens.refresh_token)
+  : previousTokens?.encrypted_refresh_token ?? null;
+
+if (!encryptedRefreshToken) {
+  // Google may omit refresh_token on subsequent grants. Do not mark the
+  // account usable for background sync until a refresh token is available.
+  console.error("YouTube OAuth response did not include a refresh token");
+  return finish("refresh_token_missing");
+}
+
 const expiresAt =
   typeof tokens.expires_in === "number"
     ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
@@ -229,9 +252,7 @@ const { error: tokenSaveError } = await admin
       user_id: user.id,
       platform: "youtube",
       encrypted_access_token: encryptOAuthToken(tokens.access_token),
-      encrypted_refresh_token: tokens.refresh_token
-        ? encryptOAuthToken(tokens.refresh_token)
-        : null,
+      encrypted_refresh_token: encryptedRefreshToken,
       token_type: tokens.token_type ?? null,
       scope: tokens.scope ?? null,
       expires_at: expiresAt,
