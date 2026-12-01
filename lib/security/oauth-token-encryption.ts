@@ -1,4 +1,4 @@
-import { createCipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 const ALGORITHM = "aes-256-gcm";
 
@@ -36,4 +36,24 @@ export function encryptOAuthToken(value: string): string {
     tag.toString("base64url"),
     ciphertext.toString("base64url"),
   ].join(".");
+}
+
+/** Decrypt only inside trusted server-side code. Never return plaintext to clients. */
+export function decryptOAuthToken(payload: string): string {
+  const [version, ivPart, tagPart, ciphertextPart, extra] = payload.split(".");
+  if (version !== "v1" || !ivPart || !tagPart || !ciphertextPart || extra) {
+    throw new Error("Unsupported or malformed encrypted OAuth token");
+  }
+
+  const decipher = createDecipheriv(
+    ALGORITHM,
+    getEncryptionKey(),
+    Buffer.from(ivPart, "base64url"),
+  );
+  decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertextPart, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
 }
