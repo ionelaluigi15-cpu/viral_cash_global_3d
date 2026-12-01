@@ -205,7 +205,7 @@ const { error: saveError } = await admin
       platform: "YouTube",
       username: channel.snippet.title,
       provider_account_id: channel.id,
-      status: "connected",
+      status: "pending",
     },
     {
       onConflict: "user_id,platform",
@@ -264,6 +264,17 @@ const { error: tokenSaveError } = await admin
 if (tokenSaveError) {
   console.error("YouTube token vault write failed:", tokenSaveError.code);
   return finish("token_storage_error");
+}
+
+const { error: activateError } = await admin
+  .from("social_accounts")
+  .update({ status: "connected" })
+  .eq("user_id", user.id)
+  .eq("platform", "YouTube");
+
+if (activateError) {
+  console.error("YouTube profile activation failed:", activateError.code);
+  return finish("database_error");
 }
 
 return finish("connected");
