@@ -2,6 +2,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { timingSafeEqual } from "node:crypto";
+import { encryptOAuthToken } from "@/lib/security/oauth-token-encryption";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -203,6 +204,7 @@ const { error: saveError } = await admin
       user_id: user.id,
       platform: "YouTube",
       username: channel.snippet.title,
+      provider_account_id: channel.id,
       status: "connected",
     },
     {
@@ -211,12 +213,36 @@ const { error: saveError } = await admin
   );
 
 if (saveError) {
-  console.error(
-    "YouTube database error:",
-    saveError.code
+  console.error("YouTube profile database error:", saveError.code);
+  return finish("database_error");
+}
+
+const expiresAt =
+  typeof tokens.expires_in === "number"
+    ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
+    : null;
+
+const { error: tokenSaveError } = await admin
+  .from("social_oauth_tokens")
+  .upsert(
+    {
+      user_id: user.id,
+      platform: "youtube",
+      encrypted_access_token: encryptOAuthToken(tokens.access_token),
+      encrypted_refresh_token: tokens.refresh_token
+        ? encryptOAuthToken(tokens.refresh_token)
+        : null,
+      token_type: tokens.token_type ?? null,
+      scope: tokens.scope ?? null,
+      expires_at: expiresAt,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,platform" }
   );
 
-  return finish("database_error");
+if (tokenSaveError) {
+  console.error("YouTube token vault write failed:", tokenSaveError.code);
+  return finish("token_storage_error");
 }
 
 return finish("connected");
