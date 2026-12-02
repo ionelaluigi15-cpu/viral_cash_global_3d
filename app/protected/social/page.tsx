@@ -15,6 +15,16 @@ import {
   AlertCircle,
 } from "lucide-react";
 
+const instagramErrors = new Map([
+  ["authorization_denied", "Autorizzazione Instagram annullata."],
+  ["invalid_session", "Sessione Instagram scaduta. Riprova."],
+  ["invalid_state", "Verifica di sicurezza non riuscita. Riprova."],
+  ["configuration_error", "Configurazione Meta incompleta nelle variabili Vercel."],
+  ["token_exchange_error", "Meta non ha accettato il codice OAuth. Verifica App ID, App Secret e redirect URI."],
+  ["instagram_account_not_found", "Meta non ha restituito account Instagram assegnati a questa configurazione."],
+  ["database_error", "Impossibile salvare il collegamento Instagram in Supabase."],
+]);
+
 const youtubeErrors = new Map([
   ["authorization_denied", "Autorizzazione YouTube annullata."],
   ["channel_not_found", "Nessun canale YouTube trovato per questo account Google."],
@@ -27,7 +37,7 @@ const youtubeErrors = new Map([
 export default async function SocialPage({
   searchParams,
 }: {
-  searchParams: Promise<{ youtube?: string | string[] }>;
+  searchParams: Promise<{ youtube?: string | string[]; instagram?: string | string[] }>;
 }) {
   await connection();
 
@@ -48,7 +58,14 @@ export default async function SocialPage({
       .select("platform, username, status")
       .eq("user_id", user.id);
 
-  const { youtube } = await searchParams;
+  const { youtube, instagram } = await searchParams;
+  const instagramConnected = accounts?.some((account) => account.platform.toLowerCase() === "instagram" && account.status === "connected");
+  const instagramSuccess = instagram === "connected" && instagramConnected;
+  const instagramMessage = typeof instagram === "string" && instagram
+    ? instagramSuccess
+      ? "Account Instagram collegato e verificato da Meta."
+      : instagramErrors.get(instagram) ?? "Collegamento Instagram non completato."
+    : null;
   const youtubeConnected = accounts?.some(
     (account) =>
       account.platform.toLowerCase() === "youtube" &&
@@ -123,6 +140,12 @@ export default async function SocialPage({
             Account: {user.email}
           </p>
         </header>
+
+        {instagramMessage && (
+          <p role={instagramSuccess ? "status" : "alert"} className={`mb-6 rounded-xl border border-current p-4 ${instagramSuccess ? "text-green-400" : "text-yellow-400"}`}>
+            {instagramMessage}
+          </p>
+        )}
 
         {youtubeMessage && (
           <p
@@ -207,7 +230,7 @@ export default async function SocialPage({
                   <p className="mt-2 font-bold text-yellow-400">
                     {accountsError
                       ? "Stato non disponibile"
-                      : account?.status === "connected" && platform.name === "YouTube"
+                      : account?.status === "connected"
                       ? "Collegato"
                       : account
                       ? "Profilo registrato - da verificare"
@@ -222,7 +245,12 @@ export default async function SocialPage({
 
                 </div>
 
-                {platform.name === "YouTube" ? (
+                {platform.name === "Instagram" ? (
+                  <a href="/api/social/instagram/connect" className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#d9b568] p-4 font-bold text-black hover:bg-[#e5c782]">
+                    <Link2 size={20} />
+                    {instagramConnected ? "Ricollega Instagram" : "Collega Instagram"}
+                  </a>
+                ) : platform.name === "YouTube" ? (
                   <a
                     href="/api/social/youtube/connect"
                     className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#d9b568] p-4 font-bold text-black hover:bg-[#e5c782]"
