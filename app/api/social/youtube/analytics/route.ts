@@ -146,6 +146,10 @@ export async function GET() {
     }
 
     const uploadsPlaylistId = channel.contentDetails?.relatedPlaylists?.uploads;
+    let playlistItemCount = 0;
+    let playlistRequestStatus = uploadsPlaylistId ? 0 : null;
+    let videosRequestStatus: number | null = null;
+    let videosReturnedCount = 0;
     let topVideos: Array<{
       id: string;
       title: string;
@@ -161,9 +165,11 @@ export async function GET() {
         `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&playlistId=${encodeURIComponent(uploadsPlaylistId)}&maxResults=10`,
         { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
       );
+      playlistRequestStatus = playlistResponse.status;
       const playlistPayload = await playlistResponse.json().catch(() => null);
 
       if (playlistResponse.ok) {
+        playlistItemCount = Array.isArray(playlistPayload?.items) ? playlistPayload.items.length : 0;
         const videoIds = (playlistPayload?.items ?? [])
           .map((item: { contentDetails?: { videoId?: string } }) => item.contentDetails?.videoId)
           .filter((id: unknown): id is string => typeof id === "string");
@@ -173,9 +179,11 @@ export async function GET() {
             `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${videoIds.join(",")}`,
             { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }
           );
+          videosRequestStatus = videosResponse.status;
           const videosPayload = await videosResponse.json().catch(() => null);
 
           if (videosResponse.ok) {
+            videosReturnedCount = Array.isArray(videosPayload?.items) ? videosPayload.items.length : 0;
             topVideos = (videosPayload?.items ?? [])
               .map((video: any) => ({
                 id: video.id,
@@ -207,12 +215,20 @@ export async function GET() {
           channel.snippet?.thumbnails?.medium?.url ??
           channel.snippet?.thumbnails?.default?.url ??
           null,
-        subscribers: Number(channel.statistics?.subscriberCount ?? 0),
-        views: Number(channel.statistics?.viewCount ?? 0),
-        videoCount: Number(channel.statistics?.videoCount ?? 0),
+        subscribers: channel.statistics?.subscriberCount == null ? null : Number(channel.statistics.subscriberCount),
+        views: channel.statistics?.viewCount == null ? null : Number(channel.statistics.viewCount),
+        videoCount: channel.statistics?.videoCount == null ? null : Number(channel.statistics.videoCount),
         hiddenSubscriberCount: Boolean(channel.statistics?.hiddenSubscriberCount),
       },
       topVideos,
+      diagnostics: {
+        channelStatisticsPresent: Boolean(channel.statistics),
+        uploadsPlaylistPresent: Boolean(uploadsPlaylistId),
+        playlistRequestStatus,
+        playlistItemCount,
+        videosRequestStatus,
+        videosReturnedCount,
+      },
       fetchedAt: new Date().toISOString(),
       metricsNote:
         "Statistiche pubbliche del canale e dei video recenti. Le metriche private di YouTube Analytics richiedono lo scope yt-analytics.readonly.",
