@@ -2,7 +2,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 function getKey() {
-  const encoded = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+  const encoded = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY || process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY;
   if (!encoded) throw new Error("SOCIAL_TOKEN_ENCRYPTION_KEY mancante.");
   const key = Buffer.from(encoded, "base64");
   if (key.length !== 32) throw new Error("SOCIAL_TOKEN_ENCRYPTION_KEY deve essere una chiave base64 da 32 byte.");
