@@ -5,14 +5,20 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const ALGORITHM = "aes-256-gcm";
 
 function getEncryptionKey(): Buffer {
-  const encoded = process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY;
+  // Prefer the platform-neutral key for new providers. The legacy YouTube
+  // variable remains a fallback so already-encrypted YouTube tokens continue
+  // to decrypt during the migration.
+  const encoded =
+    process.env.OAUTH_TOKEN_ENCRYPTION_KEY ??
+    process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY;
+
   if (!encoded) {
-    throw new Error("YOUTUBE_TOKEN_ENCRYPTION_KEY is not configured");
+    throw new Error("OAuth token encryption key is not configured");
   }
 
   const key = Buffer.from(encoded, "base64");
   if (key.length !== 32) {
-    throw new Error("YOUTUBE_TOKEN_ENCRYPTION_KEY must decode to 32 bytes");
+    throw new Error("OAuth token encryption key must decode to 32 bytes");
   }
   return key;
 }
