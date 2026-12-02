@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import YouTubeAnalyticsPanel from "./YouTubeAnalyticsPanel";
 
 import {
   ArrowLeft,
@@ -246,6 +247,8 @@ export default async function SocialPage({
           })}
 
         </section>
+
+        {youtubeConnected && <YouTubeAnalyticsPanel />}
 
         <section className="mt-8 rounded-2xl border border-[#d9b568]/30 bg-[#11141b] p-6">
 
