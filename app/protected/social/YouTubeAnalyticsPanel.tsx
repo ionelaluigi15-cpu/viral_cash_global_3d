@@ -103,7 +103,7 @@ export default function YouTubeAnalyticsPanel() {
             </div>
           </div>
           <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Metric icon={<Users size={18} />} label="Iscritti" value={data.channel.hiddenSubscriberCount ? "Nascosti" : number(data.channel.subscribers)} />
+            <Metric icon={<Users size={18} />} label="Iscritti" value={data.channel.hiddenSubscriberCount ? "Nascosti" : data.channel.subscribers == null ? "N/D" : number(data.channel.subscribers)} />
             <Metric icon={<Eye size={18} />} label="Visualizzazioni" value={data.channel.views == null ? "N/D" : number(data.channel.views)} />
             <Metric icon={<Video size={18} />} label="Video pubblicati" value={data.channel.videoCount == null ? "N/D" : number(data.channel.videoCount)} />
             <Metric icon={<BarChart3 size={18} />} label="Video analizzati" value={number(data.topVideos?.length ?? 0)} />
@@ -124,7 +124,12 @@ export default function YouTubeAnalyticsPanel() {
                   </div>
                 </article>
               ))}
-              {!data.topVideos?.length && <p className="text-sm text-gray-400">Nessun video pubblico recuperato.</p>}
+              {!data.topVideos?.length && (
+                <div className="rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4">
+                  <p className="font-semibold text-white">{data.channel.videoCount === 0 ? "Il tuo canale è ancora vuoto" : "Nessun video pubblico da mostrare"}</p>
+                  <p className="mt-2 text-sm leading-6 text-gray-400">{data.channel.videoCount === 0 ? "Quando pubblicherai i primi video, VIRAL CASH GLOBAL potrà recuperare le statistiche disponibili e mostrarle qui." : "Non sono stati recuperati video pubblici tra gli ultimi caricamenti. Potrai riprovare con Aggiorna statistiche."}</p>
+                </div>
+              )}
             </div>
           </div>
           <div className="mt-5 rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4 text-xs leading-5 text-gray-400">
