@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
     const appId = process.env.META_APP_ID || "1617040183476736";
     const appSecret = process.env.META_APP_SECRET;
-    const encryptionKey = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+    const encryptionKey = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY || process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!appSecret || !encryptionKey || !supabaseUrl || !serviceRoleKey) return finish("configuration_error");
