@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
     const tokenResponse = await fetch(tokenUrl, { cache: "no-store" });
     const tokenPayload = await tokenResponse.json().catch(() => null);
     if (!tokenResponse.ok || !tokenPayload?.access_token) {
-      console.error("Meta Unified Login code exchange failed", { status: tokenResponse.status, code: tokenPayload?.error?.code });
+      console.error("Meta Unified Login code exchange failed", { status: tokenResponse.status, code: tokenPayload?.error?.code, subcode: tokenPayload?.error?.error_subcode, type: tokenPayload?.error?.type, message: tokenPayload?.error?.message, fbtrace_id: tokenPayload?.error?.fbtrace_id });
       return finish("token_exchange_error");
     }
 
