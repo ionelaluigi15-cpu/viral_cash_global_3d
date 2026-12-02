@@ -8,9 +8,9 @@ type AnalyticsPayload = {
   channel?: {
     title: string;
     thumbnail: string | null;
-    subscribers: number;
-    views: number;
-    videoCount: number;
+    subscribers: number | null;
+    views: number | null;
+    videoCount: number | null;
     hiddenSubscriberCount: boolean;
   };
   topVideos?: Array<{
@@ -23,6 +23,14 @@ type AnalyticsPayload = {
   }>;
   fetchedAt?: string;
   metricsNote?: string;
+  diagnostics?: {
+    channelStatisticsPresent: boolean;
+    uploadsPlaylistPresent: boolean;
+    playlistRequestStatus: number | null;
+    playlistItemCount: number;
+    videosRequestStatus: number | null;
+    videosReturnedCount: number;
+  };
 };
 
 const number = (value: number) => new Intl.NumberFormat("it-IT").format(value);
@@ -96,8 +104,8 @@ export default function YouTubeAnalyticsPanel() {
           </div>
           <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
             <Metric icon={<Users size={18} />} label="Iscritti" value={data.channel.hiddenSubscriberCount ? "Nascosti" : number(data.channel.subscribers)} />
-            <Metric icon={<Eye size={18} />} label="Visualizzazioni" value={number(data.channel.views)} />
-            <Metric icon={<Video size={18} />} label="Video pubblicati" value={number(data.channel.videoCount)} />
+            <Metric icon={<Eye size={18} />} label="Visualizzazioni" value={data.channel.views == null ? "N/D" : number(data.channel.views)} />
+            <Metric icon={<Video size={18} />} label="Video pubblicati" value={data.channel.videoCount == null ? "N/D" : number(data.channel.videoCount)} />
             <Metric icon={<BarChart3 size={18} />} label="Video analizzati" value={number(data.topVideos?.length ?? 0)} />
           </div>
           <div className="mt-7">
@@ -119,7 +127,10 @@ export default function YouTubeAnalyticsPanel() {
               {!data.topVideos?.length && <p className="text-sm text-gray-400">Nessun video pubblico recuperato.</p>}
             </div>
           </div>
-          <p className="mt-5 text-xs leading-5 text-gray-500">{data.metricsNote}</p>
+          <div className="mt-5 rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4 text-xs leading-5 text-gray-400">
+            <p>{data.metricsNote}</p>
+            <p className="mt-2">Controllo tecnico: statistiche canale {data.diagnostics?.channelStatisticsPresent ? "presenti" : "non restituite"}; playlist caricamenti {data.diagnostics?.uploadsPlaylistPresent ? "trovata" : "non trovata"}; risposta playlist HTTP {data.diagnostics?.playlistRequestStatus ?? "non eseguita"}; elementi playlist {data.diagnostics?.playlistItemCount ?? 0}; risposta video HTTP {data.diagnostics?.videosRequestStatus ?? "non eseguita"}; video restituiti {data.diagnostics?.videosReturnedCount ?? 0}.</p>
+          </div>
         </>
       )}
     </section>
