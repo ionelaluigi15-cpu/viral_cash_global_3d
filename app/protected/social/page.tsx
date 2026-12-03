@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
+import InstagramInsightsPanel from "@/components/instagram-insights-panel";
 
 import {
   ArrowLeft,
@@ -274,6 +275,8 @@ export default async function SocialPage({
           })}
 
         </section>
+
+        {instagramConnected && <InstagramInsightsPanel />}
 
         <section className="mt-8 rounded-2xl border border-[#d9b568]/30 bg-[#11141b] p-6">
 
