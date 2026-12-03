@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Eye, Heart, RefreshCw, Users, Video, MousePointerClick } from "lucide-react";
+import { Activity, Eye, Heart, RefreshCw, Users, Video } from "lucide-react";
 
 type Metric = { value: number | null; endTime: string | null };
 type InsightsResponse = {
