@@ -97,9 +97,11 @@ export default function Home() {
 
       <footer className="border-t border-[#d9b568]/10 px-4 py-6 text-center text-xs text-gray-500">
         © 2026 VIRAL CASH GLOBAL
-        <p className="mt-2">
-          GLOBAL CREATOR NETWORK
-        </p>
+        <p className="mt-2">GLOBAL CREATOR NETWORK</p>
+        <div className="mt-3 flex justify-center gap-5">
+          <Link href="/privacy-policy" className="text-[#d9b568] underline">Privacy Policy</Link>
+          <Link href="/data-deletion" className="text-[#d9b568] underline">Cancellazione dati</Link>
+        </div>
       </footer>
 
     </main>
