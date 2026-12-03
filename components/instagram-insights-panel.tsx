@@ -116,10 +116,10 @@ export default function InstagramInsightsPanel() {
                   <Icon className="mb-3 text-[#d9b568]" size={22} />
                   <p className="text-sm text-gray-400">{card.label}</p>
                   <p className="mt-2 text-2xl font-bold text-[#d9b568]">
-                    {loading && !data ? "…" : formatNumber(data?.metrics?.[card.key]?.value)}
+                    {loading && !data ? "…" : data?.profile?.mediaCount === 0 ? "—" : formatNumber(data?.metrics?.[card.key]?.value)}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">
-                    {data?.metrics?.[card.key]?.value == null ? "Dato non disponibile da Meta" : card.description}
+                    {data?.profile?.mediaCount === 0 ? "In attesa di contenuti pubblicati" : data?.metrics?.[card.key]?.value == null ? "Dato non disponibile da Meta" : card.description}
                   </p>
                 </div>
               );
