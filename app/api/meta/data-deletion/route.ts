@@ -34,6 +34,11 @@ export async function POST(request: NextRequest) {
     }
 
     const confirmationCode = randomBytes(18).toString("hex");
+    const { error: requestError } = await admin.from("meta_data_deletion_requests").insert({
+      confirmation_code: confirmationCode,
+      status: "completed",
+    });
+    if (requestError) throw requestError;
     const statusUrl = new URL("/data-deletion", request.url);
     statusUrl.searchParams.set("confirmation_code", confirmationCode);
     return NextResponse.json({
