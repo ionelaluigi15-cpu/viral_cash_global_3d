@@ -11,11 +11,11 @@ const GRAPH_VERSION = "v27.0";
 function graphErrorMessage(code: number | undefined, subcode: number | undefined) {
   if (code === 190) return "Il token Instagram è scaduto o non è più valido. Ricollega Instagram.";
   if (code === 10 || code === 200) {
-    return "Meta non ha concesso i permessi necessari per leggere le statistiche. Verifica instagram_manage_insights e instagram_basic nella configurazione Meta, poi ricollega il profilo.";
+    return "Meta non ha concesso i permessi necessari per leggere le statistiche. Verifica instagram_manage_insights e instagram_basic, poi ricollega il profilo.";
   }
-  if (code === 100) return "Meta non rende disponibile una o più metriche richieste per questo account.";
+  if (code === 100) return "Meta non rende disponibile questa richiesta Insights per l'account collegato.";
   if (subcode === 460 || subcode === 467) return "La sessione Meta non è più valida. Ricollega Instagram.";
-  return "Meta non ha restituito le statistiche. Riprova tra poco.";
+  return "Meta non ha restituito i dati del profilo. Riprova tra poco.";
 }
 
 async function graphGet(path: string, accessToken: string, params: Record<string, string> = {}) {
@@ -25,6 +25,40 @@ async function graphGet(path: string, accessToken: string, params: Record<string
   const response = await fetch(url, { cache: "no-store" });
   const payload = await response.json().catch(() => null);
   return { response, payload };
+}
+
+type MetricResult = { value: number | null; endTime: string | null };
+
+async function readMetric(
+  accountId: string,
+  accessToken: string,
+  metric: string,
+  metricType?: "total_value",
+): Promise<MetricResult> {
+  const params: Record<string, string> = { metric, period: "day" };
+  if (metricType) params.metric_type = metricType;
+
+  const { response, payload } = await graphGet(`${accountId}/insights`, accessToken, params);
+  if (!response.ok || payload?.error) {
+    console.warn("Instagram insight metric unavailable", {
+      metric,
+      status: response.status,
+      code: payload?.error?.code,
+      subcode: payload?.error?.error_subcode,
+    });
+    return { value: null, endTime: null };
+  }
+
+  const item = (payload?.data ?? []).find((entry: { name?: string }) => entry.name === metric)
+    ?? payload?.data?.[0];
+  const values = Array.isArray(item?.values) ? item.values : [];
+  const latest = values.length ? values[values.length - 1] : null;
+  const rawValue = latest?.value ?? item?.total_value?.value ?? null;
+
+  return {
+    value: typeof rawValue === "number" ? rawValue : null,
+    endTime: latest?.end_time ?? null,
+  };
 }
 
 export async function GET() {
@@ -82,35 +116,21 @@ export async function GET() {
       }, { status: profileResult.response.status === 401 ? 401 : 502 });
     }
 
-    const until = Math.floor(Date.now() / 1000);
-    const since = until - 7 * 24 * 60 * 60;
-    const metricsResult = await graphGet(`${accountId}/insights`, accessToken, {
-      metric: "reach,profile_views,total_interactions,accounts_engaged,views",
-      period: "day",
-      since: String(since),
-      until: String(until),
-    });
+    // Meta expects time-series metrics and total-value metrics to be queried
+    // separately. A failure in one optional metric must not hide valid metrics.
+    const [reach, accountsEngaged, totalInteractions, views] = await Promise.all([
+      readMetric(accountId, accessToken, "reach"),
+      readMetric(accountId, accessToken, "accounts_engaged", "total_value"),
+      readMetric(accountId, accessToken, "total_interactions", "total_value"),
+      readMetric(accountId, accessToken, "views", "total_value"),
+    ]);
 
-    if (!metricsResult.response.ok || metricsResult.payload?.error) {
-      const metaError = metricsResult.payload?.error;
-      console.warn("Instagram insights API request failed", { status: metricsResult.response.status, code: metaError?.code, subcode: metaError?.error_subcode });
-      return NextResponse.json({
-        error: graphErrorMessage(metaError?.code, metaError?.error_subcode),
-        code: metaError?.code ?? null,
-        profile: profileResult.payload,
-      }, { status: metricsResult.response.status === 401 ? 401 : 502 });
-    }
-
-    const metrics: Record<string, { value: number | null; endTime: string | null }> = {};
-    for (const item of metricsResult.payload?.data ?? []) {
-      const values = Array.isArray(item.values) ? item.values : [];
-      const latest = values.length ? values[values.length - 1] : null;
-      const rawValue = latest?.value ?? item.total_value?.value ?? null;
-      metrics[item.name] = {
-        value: typeof rawValue === "number" ? rawValue : null,
-        endTime: latest?.end_time ?? null,
-      };
-    }
+    const metrics: Record<string, MetricResult> = {
+      reach,
+      accounts_engaged: accountsEngaged,
+      total_interactions: totalInteractions,
+      views,
+    };
 
     return NextResponse.json({
       profile: {
@@ -121,7 +141,7 @@ export async function GET() {
         profilePictureUrl: profileResult.payload.profile_picture_url ?? null,
       },
       metrics,
-      period: "Ultimo giorno disponibile negli ultimi 7 giorni",
+      period: "Ultimo giorno disponibile restituito da Meta",
       fetchedAt: new Date().toISOString(),
     }, {
       headers: {
