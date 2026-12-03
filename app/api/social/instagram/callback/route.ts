@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     target.searchParams.set("instagram", status);
     const response = NextResponse.redirect(target);
     for (const name of ["instagram_oauth_state", "instagram_oauth_user"]) {
-      response.cookies.set(name, "", { path: "/api/social/instagram", maxAge: 0, httpOnly: true, secure: true, sameSite: "lax" });
+      response.cookies.set(name, "", { path: "/", maxAge: 0, httpOnly: true, secure: true, sameSite: "lax" });
     }
     response.headers.set("Cache-Control", "no-store");
     return response;
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
     const received = Buffer.from(state);
     const expected = Buffer.from(savedState);
-    if (received.length !== expected.length || !timingSafeEqual(received, expected)) return finish("invalid_state");
+    if (received.length !== expected.length || !timingSafeEqual(received, expected)) {\n      console.warn("Instagram OAuth state mismatch", { hasState: Boolean(state), hasSavedState: Boolean(savedState), stateLength: received.length, savedStateLength: expected.length, sameUser: savedUser === user.id });\n      return finish("invalid_state");\n    }
 
     const appId = process.env.META_APP_ID || "1617040183476736";
     const appSecret = process.env.META_APP_SECRET;
