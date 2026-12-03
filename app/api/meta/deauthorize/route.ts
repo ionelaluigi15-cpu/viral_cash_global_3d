@@ -16,8 +16,8 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
     const { data: account, error: lookupError } = await admin
       .from("social_accounts")
-      .select("user_id")
-      .eq("provider_account_id", userId)
+      .select("user_id, meta_user_id")
+      .eq("meta_user_id", userId)
       .maybeSingle();
     if (lookupError) throw lookupError;
     if (account?.user_id) {
