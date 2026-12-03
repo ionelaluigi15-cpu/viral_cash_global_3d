@@ -33,10 +33,11 @@ async function readMetric(
   accountId: string,
   accessToken: string,
   metric: string,
+  metricType?: "total_value",
 ): Promise<MetricResult> {
-  // Graph API v27.0 documents metric + period for this edge.
-  // Avoid metric_type=total_value: it is rejected as an invalid parameter.
+  // Meta requires metric_type=total_value for aggregate metrics.
   const params: Record<string, string> = { metric, period: "day" };
+  if (metricType) params.metric_type = metricType;
 
   const { response, payload } = await graphGet(`${accountId}/insights`, accessToken, params);
   if (!response.ok || payload?.error) {
@@ -124,9 +125,9 @@ export async function GET() {
     // separately. A failure in one optional metric must not hide valid metrics.
     const [reach, accountsEngaged, totalInteractions, views] = await Promise.all([
       readMetric(accountId, accessToken, "reach"),
-      readMetric(accountId, accessToken, "accounts_engaged"),
-      readMetric(accountId, accessToken, "total_interactions"),
-      readMetric(accountId, accessToken, "views"),
+      readMetric(accountId, accessToken, "accounts_engaged", "total_value"),
+      readMetric(accountId, accessToken, "total_interactions", "total_value"),
+      readMetric(accountId, accessToken, "views", "total_value"),
     ]);
 
     const metrics: Record<string, MetricResult> = {
