@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   authorizeUrl.searchParams.set("prompt", "login");
 
   const response = NextResponse.redirect(authorizeUrl);
-  const options = { httpOnly: true, secure: true, sameSite: "lax" as const, maxAge: 600, path: "/api/social/instagram" };
+  const options = { httpOnly: true, secure: true, sameSite: "lax" as const, maxAge: 600, path: "/" };
   response.cookies.set("instagram_oauth_state", state, options);
   response.cookies.set("instagram_oauth_user", user.id, options);
   response.headers.set("Cache-Control", "no-store");
