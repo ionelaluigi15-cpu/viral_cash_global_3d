@@ -36,7 +36,10 @@ export async function GET(request: NextRequest) {
 
     const received = Buffer.from(state);
     const expected = Buffer.from(savedState);
-    if (received.length !== expected.length || !timingSafeEqual(received, expected)) {\n      console.warn("Instagram OAuth state mismatch", { hasState: Boolean(state), hasSavedState: Boolean(savedState), stateLength: received.length, savedStateLength: expected.length, sameUser: savedUser === user.id });\n      return finish("invalid_state");\n    }
+    if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
+      console.warn("Instagram OAuth state mismatch", { hasState: Boolean(state), hasSavedState: Boolean(savedState), stateLength: received.length, savedStateLength: expected.length, sameUser: savedUser === user.id });
+      return finish("invalid_state");
+    }
 
     const appId = process.env.META_APP_ID || "1617040183476736";
     const appSecret = process.env.META_APP_SECRET;
