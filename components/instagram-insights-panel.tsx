@@ -87,6 +87,17 @@ export default function InstagramInsightsPanel() {
         </div>
       ) : (
         <>
+          {data?.profile?.mediaCount === 0 && (
+            <div className="mt-6 rounded-xl border border-[#d9b568]/30 bg-[#d9b568]/5 p-4 text-sm leading-6 text-gray-300">
+              <p className="font-semibold text-[#d9b568]">Profilo senza post o Reel</p>
+              <p className="mt-1">
+                Il profilo è collegato e i follower vengono letti da Meta. Non essendoci contenuti pubblicati,
+                le statistiche relative ai contenuti potrebbero non essere disponibili. I dati mancanti saranno
+                indicati come “Dato non disponibile”, senza trasformarli in zero.
+              </p>
+            </div>
+          )}
+
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
             <div className="rounded-xl border border-white/10 bg-[#08090d] p-4">
               <Users className="mb-3 text-[#d9b568]" size={22} />
@@ -107,7 +118,9 @@ export default function InstagramInsightsPanel() {
                   <p className="mt-2 text-2xl font-bold text-[#d9b568]">
                     {loading && !data ? "…" : formatNumber(data?.metrics?.[card.key]?.value)}
                   </p>
-                  <p className="mt-1 text-xs text-gray-500">{card.description}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {data?.metrics?.[card.key]?.value == null ? "Dato non disponibile da Meta" : card.description}
+                  </p>
                 </div>
               );
             })}
