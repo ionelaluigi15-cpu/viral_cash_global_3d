@@ -25,7 +25,6 @@ function formatNumber(value: number | null | undefined) {
 
 const cards = [
   { key: "reach", label: "Copertura", icon: Users, description: "Account raggiunti" },
-  { key: "profile_views", label: "Visite profilo", icon: Eye, description: "Visualizzazioni del profilo" },
   { key: "total_interactions", label: "Interazioni", icon: Heart, description: "Interazioni totali" },
   { key: "accounts_engaged", label: "Account coinvolti", icon: Activity, description: "Account che hanno interagito" },
   { key: "views", label: "Visualizzazioni", icon: Video, description: "Visualizzazioni dei contenuti" },
