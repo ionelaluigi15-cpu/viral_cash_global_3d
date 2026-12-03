@@ -72,6 +72,16 @@ export async function GET(request: NextRequest) {
 
     const ig = accountsPayload.data[0];
     if (!ig?.id) return finish("profile_error");
+
+    const metaUserUrl = new URL("https://graph.facebook.com/v27.0/me");
+    metaUserUrl.searchParams.set("fields", "id");
+    metaUserUrl.searchParams.set("access_token", tokenPayload.access_token);
+    const metaUserResponse = await fetch(metaUserUrl, { cache: "no-store" });
+    const metaUserPayload = await metaUserResponse.json().catch(() => null);
+    if (!metaUserResponse.ok || !metaUserPayload?.id) {
+      console.error("Meta app-scoped user ID lookup failed", { status: metaUserResponse.status, code: metaUserPayload?.error?.code });
+      return finish("profile_error");
+    }
     const admin = createAdminClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
@@ -95,6 +105,7 @@ export async function GET(request: NextRequest) {
       platform: "Instagram",
       username: ig.username || "Account Instagram",
       provider_account_id: String(ig.id),
+      meta_user_id: String(metaUserPayload.id),
       status: "connected",
     }, { onConflict: "user_id,platform" });
     if (accountError) {
