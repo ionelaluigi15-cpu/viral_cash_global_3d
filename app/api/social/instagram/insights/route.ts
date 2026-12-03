@@ -40,11 +40,15 @@ async function readMetric(
 
   const { response, payload } = await graphGet(`${accountId}/insights`, accessToken, params);
   if (!response.ok || payload?.error) {
+    // Keep diagnostic details from Meta (never log access tokens or full URLs).
     console.warn("Instagram insight metric unavailable", {
       metric,
       status: response.status,
       code: payload?.error?.code,
       subcode: payload?.error?.error_subcode,
+      type: payload?.error?.type,
+      message: payload?.error?.message,
+      fbtraceId: payload?.error?.fbtrace_id,
     });
     return { value: null, endTime: null };
   }
