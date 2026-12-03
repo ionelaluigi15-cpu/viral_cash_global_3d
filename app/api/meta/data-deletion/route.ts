@@ -16,12 +16,10 @@ export async function POST(request: NextRequest) {
     const { userId } = parseMetaSignedRequest(signedRequest);
     const admin = createAdminClient();
 
-    // Meta's app-scoped user ID is matched only when it is the stored provider account ID.
-    // If no match exists, no unrelated VIRAL CASH GLOBAL account is touched.
     const { data: account, error: lookupError } = await admin
       .from("social_accounts")
-      .select("user_id, provider_account_id")
-      .eq("provider_account_id", userId)
+      .select("user_id, meta_user_id")
+      .eq("meta_user_id", userId)
       .maybeSingle();
     if (lookupError) throw lookupError;
 
