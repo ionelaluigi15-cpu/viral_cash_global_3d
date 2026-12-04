@@ -9,7 +9,8 @@ import {
   Megaphone,
   ShieldCheck,
   LogOut,
-  Link2,\n  Wallet,
+  Link2,
+  Wallet,
 } from "lucide-react";
 
 async function logout() {
