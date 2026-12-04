@@ -82,6 +82,26 @@ async function verifyFundingRecord(formData: FormData) {
   redirect(`${PATH}?result=verified`);
 }
 
+async function rejectFundingRecord(formData: FormData) {
+  "use server";
+  const { supabase } = await requireAdmin();
+  const recordId = String(formData.get("record_id") ?? "");
+  const note = String(formData.get("rejection_note") ?? "").trim();
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId) || note.length < 3 || note.length > 1000) {
+    redirect(`${PATH}?result=rejection_invalid`);
+  }
+
+  const { error } = await supabase.rpc("reject_campaign_funding_record", {
+    p_record_id: recordId,
+    p_note: note
+  });
+  if (error) redirect(`${PATH}?result=rejection_error`);
+
+  revalidatePath(PATH);
+  redirect(`${PATH}?result=rejected`);
+}
+
 async function submitFundingEvidence(formData: FormData) {
   "use server";
   const { supabase, user } = await requireAdmin();
@@ -181,7 +201,10 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
     funding_submitted: { text: "Documentazione registrata. Stato: in attesa di verifica amministrativa. La campagna non è stata attivata.", tone: "text-green-300 bg-green-950" },
     verification_invalid: { text: "Identificativo o nota di verifica non validi.", tone: "text-red-200 bg-red-950" },
     verification_error: { text: "Verifica non completata. Controlla che il documento sia ancora in attesa e che il budget non sia già finanziato.", tone: "text-red-200 bg-red-950" },
-    verified: { text: "Finanziamento verificato e registrato. La campagna resta comunque in attesa: l'attivazione è un passaggio separato.", tone: "text-green-300 bg-green-950" }
+    verified: { text: "Finanziamento verificato e registrato. La campagna resta comunque in attesa: l'attivazione è un passaggio separato.", tone: "text-green-300 bg-green-950" },
+    rejection_invalid: { text: "Inserisci una motivazione di almeno 3 caratteri.", tone: "text-red-200 bg-red-950" },
+    rejection_error: { text: "Rifiuto non completato: la documentazione potrebbe non essere più in attesa.", tone: "text-red-200 bg-red-950" },
+    rejected: { text: "Documentazione rifiutata. Il budget resta non finanziato e la campagna non è attivabile.", tone: "text-yellow-200 bg-yellow-950" }
   };
 
   return (
@@ -233,7 +256,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                     <div className="space-y-3">{records.map((record) => <div key={record.id} className="rounded-lg bg-[#08090d] p-3 text-sm">
                       <p>Importo dichiarato: <strong>€ {Number(record.amount).toFixed(2)}</strong></p>
                       <p className="break-all">Riferimento: {record.payment_reference}</p>
-                      <p>Stato: <strong className="text-yellow-300">{record.status === "pending_verification" ? "In attesa di verifica" : record.status}</strong></p>
+                      <p>Stato: <strong className={record.status === "verified" ? "text-green-400" : record.status === "rejected" ? "text-red-400" : "text-yellow-300"}>{record.status === "pending_verification" ? "In attesa di verifica" : record.status === "verified" ? "Verificato" : "Rifiutato"}</strong></p>
                       <a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta</a>
                       {record.verification_note && <p className="mt-1 text-gray-400">{record.verification_note}</p>}
                       {record.status === "pending_verification" && <form action={verifyFundingRecord} className="mt-3 space-y-2 border-t border-white/10 pt-3">
@@ -241,6 +264,11 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                         <label className="block text-xs text-gray-300">Nota verifica (facoltativa)<input name="verification_note" maxLength={1000} className={field} placeholder="Controllato su estratto conto / accredito effettivo" /></label>
                         <p className="text-xs text-yellow-300">Conferma solo dopo aver verificato l'accredito reale sul conto o presso il gestore del pagamento. Aprire la ricevuta non basta.</p>
                         <button type="submit" className={button}>CONFERMA FINANZIAMENTO VERIFICATO</button>
+                      </form>
+                      <form action={rejectFundingRecord} className="mt-3 space-y-2">
+                        <input type="hidden" name="record_id" value={record.id} />
+                        <label className="block text-xs text-gray-300">Motivo del rifiuto (obbligatorio)<input name="rejection_note" required minLength={3} maxLength={1000} className={field} placeholder="Es. accredito non trovato / importo non corretto" /></label>
+                        <button type="submit" className="w-full rounded-xl border border-red-500/50 p-3 font-bold text-red-300">RIFIUTA DOCUMENTAZIONE</button>
                       </form>}
                     </div>)}</div>
                   </section>}
