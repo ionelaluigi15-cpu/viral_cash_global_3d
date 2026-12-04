@@ -112,6 +112,14 @@ export default async function ProtectedLayout({
             </Link>
 
             <Link
+              href="/protected/wallet"
+              className="flex items-center gap-2 rounded-xl bg-[#08090d] px-3 py-3 text-sm text-[#d9b568]"
+            >
+              <Wallet size={18} />
+              Wallet
+            </Link>
+
+            <Link
               href="/protected/social"
               className="flex items-center gap-2 rounded-xl bg-[#08090d] px-3 py-3 text-sm text-[#d9b568]"
             >
