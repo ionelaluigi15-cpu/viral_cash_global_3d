@@ -109,13 +109,14 @@ async function submitFundingEvidence(formData: FormData) {
   const rawAmount = String(formData.get("amount") ?? "").trim();
   const amount = Number(rawAmount);
   const paymentReference = String(formData.get("payment_reference") ?? "").trim();
-  const evidenceUrl = String(formData.get("evidence_url") ?? "").trim();
+  const evidenceFile = formData.get("evidence_file");
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignId) ||
       !/^\d+(\.\d{1,2})?$/.test(rawAmount) || !Number.isFinite(amount) ||
       amount <= 0 || amount > 10000000 ||
       paymentReference.length < 3 || paymentReference.length > 200 ||
-      !/^https:\/\//i.test(evidenceUrl) || evidenceUrl.length > 2000) {
+      !(evidenceFile instanceof File) || evidenceFile.size <= 0 || evidenceFile.size > 10 * 1024 * 1024 ||
+      !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(evidenceFile.type)) {
     redirect(`${PATH}?result=funding_invalid`);
   }
 
@@ -125,15 +126,30 @@ async function submitFundingEvidence(formData: FormData) {
     redirect(`${PATH}?result=funding_amount`);
   }
 
+  const extension = evidenceFile.name.split(".").pop()?.toLowerCase() || "bin";
+  const safeExtension = ["pdf", "jpg", "jpeg", "png", "webp"].includes(extension) ? extension : "bin";
+  const evidencePath = `${campaignId}/${crypto.randomUUID()}.${safeExtension}`;
+  const { error: uploadError } = await supabase.storage
+    .from("campaign-funding-evidence")
+    .upload(evidencePath, await evidenceFile.arrayBuffer(), {
+      contentType: evidenceFile.type,
+      cacheControl: "3600",
+      upsert: false
+    });
+  if (uploadError) redirect(`${PATH}?result=funding_upload_error`);
+
   const { error } = await supabase.from("campaign_funding_records").insert({
     campaign_id: campaignId,
     amount,
     payment_reference: paymentReference,
-    evidence_url: evidenceUrl,
+    evidence_path: evidencePath,
     submitted_by: user.id,
     status: "pending_verification"
   });
-  if (error) redirect(`${PATH}?result=funding_error`);
+  if (error) {
+    await supabase.storage.from("campaign-funding-evidence").remove([evidencePath]);
+    redirect(`${PATH}?result=funding_error`);
+  }
 
   revalidatePath(PATH);
   redirect(`${PATH}?result=funding_submitted`);
@@ -150,7 +166,7 @@ type Campaign = {
 };
 
 type FundingRecord = {
-  id: string; amount: number; payment_reference: string; evidence_url: string;
+  id: string; amount: number; payment_reference: string; evidence_url: string | null; evidence_path: string | null; evidence_signed_url?: string | null;
   status: string; submitted_at: string; verification_note: string | null;
   submitted_by: string; verified_by: string | null; verified_at: string | null;
 };
@@ -187,18 +203,26 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
   const campaignIds = (campaigns ?? []).map((c) => c.id);
   const { data: fundingRecords } = campaignIds.length
     ? await supabase.from("campaign_funding_records")
-        .select("id,campaign_id,amount,payment_reference,evidence_url,status,submitted_at,verification_note,submitted_by,verified_by,verified_at")
+        .select("id,campaign_id,amount,payment_reference,evidence_url,evidence_path,status,submitted_at,verification_note,submitted_by,verified_by,verified_at")
         .in("campaign_id", campaignIds).order("submitted_at", { ascending: false })
     : { data: [] as (FundingRecord & { campaign_id: string })[] };
+
+  const recordsWithSignedUrls = await Promise.all((fundingRecords ?? []).map(async (record) => {
+    if (!record.evidence_path) return { ...record, evidence_signed_url: null };
+    const { data } = await supabase.storage.from("campaign-funding-evidence")
+      .createSignedUrl(record.evidence_path, 300);
+    return { ...record, evidence_signed_url: data?.signedUrl ?? null };
+  }));
 
   const resultMessages: Record<string, { text: string; tone: string }> = {
     success: { text: "Campagna salvata con successo.", tone: "text-green-300 bg-green-950" },
     error: { text: "Salvataggio non riuscito.", tone: "text-red-200 bg-red-950" },
     invalid: { text: "Controlla i dati inseriti.", tone: "text-red-200 bg-red-950" },
     funding_required: { text: "Attivazione rifiutata: il finanziamento non è verificato.", tone: "text-yellow-200 bg-yellow-950" },
-    funding_invalid: { text: "Dati della prova non validi. Controlla importo, riferimento e link HTTPS.", tone: "text-red-200 bg-red-950" },
+    funding_invalid: { text: "Dati non validi. Carica PDF, JPG, PNG o WEBP fino a 10 MB e controlla importo e riferimento.", tone: "text-red-200 bg-red-950" },
     funding_amount: { text: "La prova deve coprire almeno l'intero budget della campagna non ancora finanziata.", tone: "text-yellow-200 bg-yellow-950" },
     funding_error: { text: "Non è stato possibile registrare la prova del finanziamento.", tone: "text-red-200 bg-red-950" },
+    funding_upload_error: { text: "Caricamento non riuscito. Verifica formato, dimensione e riprova.", tone: "text-red-200 bg-red-950" },
     funding_submitted: { text: "Documentazione registrata. Stato: in attesa di verifica amministrativa. La campagna non è stata attivata.", tone: "text-green-300 bg-green-950" },
     verification_invalid: { text: "Identificativo o nota di verifica non validi.", tone: "text-red-200 bg-red-950" },
     verification_error: { text: "Verifica non completata. Controlla che il documento sia ancora in attesa e che il budget non sia già finanziato.", tone: "text-red-200 bg-red-950" },
@@ -228,7 +252,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
           <div className="mb-8 rounded-2xl border border-[#d9b568]/30 bg-[#11141b] p-6"><p className="text-[#d9b568]">TOTALE CAMPAGNE</p><p className="mt-3 text-4xl font-bold">{campaigns?.length ?? 0}</p></div>
           <section className="grid gap-6 md:grid-cols-2">
             {campaigns?.map((campaign) => {
-              const records = (fundingRecords ?? []).filter((r) => r.campaign_id === campaign.id) as FundingRecord[];
+              const records = recordsWithSignedUrls.filter((r) => r.campaign_id === campaign.id) as FundingRecord[];
               return (
                 <article key={campaign.id} className="rounded-2xl border border-[#d9b568]/30 bg-[#11141b] p-6">
                   <h2 className="mb-5 text-xl font-bold text-[#d9b568]">{campaign.title}</h2>
@@ -243,11 +267,11 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                   {!campaign.budget_funded && campaign.budget_total !== null && <section className="mb-5 rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4">
                     <div className="mb-3 flex items-center gap-2 text-[#d9b568]"><FileText size={18} /><h3 className="font-semibold">REGISTRA PROVA DEL FINANZIAMENTO</h3></div>
                     <p className="mb-3 text-xs text-gray-400">Inserisci i dati della transazione e un link HTTPS alla ricevuta. La registrazione non certifica il pagamento e non attiva la campagna.</p>
-                    <form action={submitFundingEvidence} className="space-y-3">
+                    <form action={submitFundingEvidence} encType="multipart/form-data" className="space-y-3">
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <label className="block text-sm">Importo ricevuto (€)<input name="amount" type="number" min={Number(campaign.budget_total)} step="0.01" required className={field} /></label>
                       <label className="block text-sm">Riferimento pagamento<input name="payment_reference" required minLength={3} maxLength={200} className={field} placeholder="ID bonifico / transazione" /></label>
-                      <label className="block text-sm">Link HTTPS alla ricevuta<input name="evidence_url" type="url" required pattern="https://.*" maxLength={2000} className={field} placeholder="https://..." /></label>
+                      <label className="block text-sm">Carica ricevuta (PDF, JPG, PNG o WEBP — max 10 MB)<input name="evidence_file" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" className={field} /></label>
                       <button type="submit" className={button}>REGISTRA DOCUMENTAZIONE</button>
                     </form>
                   </section>}
@@ -260,7 +284,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                       <p className="text-xs text-gray-400">Registrata: {new Date(record.submitted_at).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</p>
                       <p className="break-all text-xs text-gray-500">Inserita dall'amministratore: {record.submitted_by}</p>
                       <p>Stato: <strong className={record.status === "verified" ? "text-green-400" : record.status === "rejected" ? "text-red-400" : "text-yellow-300"}>{record.status === "pending_verification" ? "In attesa di verifica" : record.status === "verified" ? "Verificato" : "Rifiutato"}</strong></p>
-                      <a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta</a>
+                      {record.evidence_signed_url ? <a href={record.evidence_signed_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta privata (link valido 5 minuti)</a> : record.evidence_url ? <a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta esterna</a> : <p className="text-red-300">Documento non disponibile</p>}
                       {record.verified_at && <p className="mt-2 text-xs text-gray-400">Esito registrato: {new Date(record.verified_at).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</p>}
                       {record.verified_by && <p className="break-all text-xs text-gray-500">Operazione eseguita dall'amministratore: {record.verified_by}</p>}
                       {record.verification_note && <p className="mt-1 text-gray-400">{record.verification_note}</p>}
