@@ -126,6 +126,11 @@ type Campaign = {
   platform: string;
   reward: number;
   status: string;
+  budget_total: number | null;
+  max_participants: number | null;
+  slots_filled: number;
+  budget_funded: boolean;
+  funding_reference: string | null;
 };
 
 function CampaignForm({
@@ -230,7 +235,7 @@ export default async function AdminCampaignsPage({
 
   const { data: campaigns, error } = await supabase
     .from("campaigns")
-    .select("id,title,description,platform,reward,status")
+    .select("id,title,description,platform,reward,status,budget_total,max_participants,slots_filled,budget_funded,funding_reference")
     .order("created_at", { ascending: false });
 
   return (
@@ -323,6 +328,16 @@ export default async function AdminCampaignsPage({
                   <h2 className="mb-5 text-xl font-bold text-[#d9b568]">
                     {campaign.title}
                   </h2>
+
+                  {campaign.budget_total !== null && (
+                    <div className="mb-5 rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4 text-sm">
+                      <p>Budget massimo: <strong>€ {Number(campaign.budget_total).toFixed(2)}</strong></p>
+                      <p>Posti approvati: <strong>{campaign.slots_filled}/{campaign.max_participants ?? "—"}</strong></p>
+                      <p>Budget finanziato: <strong className={campaign.budget_funded ? "text-green-400" : "text-yellow-400"}>{campaign.budget_funded ? "SÌ" : "NO"}</strong></p>
+                      {campaign.funding_reference && <p className="mt-1 break-all text-gray-400">Riferimento: {campaign.funding_reference}</p>}
+                      {!campaign.budget_funded && <p className="mt-2 text-yellow-300">Non attivabile: il budget di 500 € non risulta finanziato.</p>}
+                    </div>
+                  )}
 
                   <CampaignForm campaign={campaign} />
 
