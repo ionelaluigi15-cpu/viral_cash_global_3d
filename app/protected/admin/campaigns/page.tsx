@@ -259,7 +259,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                       <p>Stato: <strong className={record.status === "verified" ? "text-green-400" : record.status === "rejected" ? "text-red-400" : "text-yellow-300"}>{record.status === "pending_verification" ? "In attesa di verifica" : record.status === "verified" ? "Verificato" : "Rifiutato"}</strong></p>
                       <a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta</a>
                       {record.verification_note && <p className="mt-1 text-gray-400">{record.verification_note}</p>}
-                      {record.status === "pending_verification" && <form action={verifyFundingRecord} className="mt-3 space-y-2 border-t border-white/10 pt-3">
+                      {record.status === "pending_verification" && <><form action={verifyFundingRecord} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                         <input type="hidden" name="record_id" value={record.id} />
                         <label className="block text-xs text-gray-300">Nota verifica (facoltativa)<input name="verification_note" maxLength={1000} className={field} placeholder="Controllato su estratto conto / accredito effettivo" /></label>
                         <p className="text-xs text-yellow-300">Conferma solo dopo aver verificato l'accredito reale sul conto o presso il gestore del pagamento. Aprire la ricevuta non basta.</p>
@@ -269,7 +269,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                         <input type="hidden" name="record_id" value={record.id} />
                         <label className="block text-xs text-gray-300">Motivo del rifiuto (obbligatorio)<input name="rejection_note" required minLength={3} maxLength={1000} className={field} placeholder="Es. accredito non trovato / importo non corretto" /></label>
                         <button type="submit" className="w-full rounded-xl border border-red-500/50 p-3 font-bold text-red-300">RIFIUTA DOCUMENTAZIONE</button>
-                      </form>}
+                      </form></>}
                     </div>)}</div>
                   </section>}
 
