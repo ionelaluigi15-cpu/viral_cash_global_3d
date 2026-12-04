@@ -61,6 +61,27 @@ async function saveCampaign(formData: FormData) {
   redirect(`${PATH}?result=success`);
 }
 
+async function verifyFundingRecord(formData: FormData) {
+  "use server";
+  const { supabase } = await requireAdmin();
+  const recordId = String(formData.get("record_id") ?? "");
+  const note = String(formData.get("verification_note") ?? "").trim();
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId) || note.length > 1000) {
+    redirect(`${PATH}?result=verification_invalid`);
+  }
+
+  const { error } = await supabase.rpc("verify_campaign_funding_record", {
+    p_record_id: recordId,
+    p_note: note || null
+  });
+  if (error) redirect(`${PATH}?result=verification_error`);
+
+  revalidatePath(PATH);
+  revalidatePath("/protected/campaigns");
+  redirect(`${PATH}?result=verified`);
+}
+
 async function submitFundingEvidence(formData: FormData) {
   "use server";
   const { supabase, user } = await requireAdmin();
@@ -157,7 +178,10 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
     funding_invalid: { text: "Dati della prova non validi. Controlla importo, riferimento e link HTTPS.", tone: "text-red-200 bg-red-950" },
     funding_amount: { text: "La prova deve coprire almeno l'intero budget della campagna non ancora finanziata.", tone: "text-yellow-200 bg-yellow-950" },
     funding_error: { text: "Non è stato possibile registrare la prova del finanziamento.", tone: "text-red-200 bg-red-950" },
-    funding_submitted: { text: "Documentazione registrata. Stato: in attesa di verifica amministrativa. La campagna non è stata attivata.", tone: "text-green-300 bg-green-950" }
+    funding_submitted: { text: "Documentazione registrata. Stato: in attesa di verifica amministrativa. La campagna non è stata attivata.", tone: "text-green-300 bg-green-950" },
+    verification_invalid: { text: "Identificativo o nota di verifica non validi.", tone: "text-red-200 bg-red-950" },
+    verification_error: { text: "Verifica non completata. Controlla che il documento sia ancora in attesa e che il budget non sia già finanziato.", tone: "text-red-200 bg-red-950" },
+    verified: { text: "Finanziamento verificato e registrato. La campagna resta comunque in attesa: l'attivazione è un passaggio separato.", tone: "text-green-300 bg-green-950" }
   };
 
   return (
@@ -212,6 +236,12 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                       <p>Stato: <strong className="text-yellow-300">{record.status === "pending_verification" ? "In attesa di verifica" : record.status}</strong></p>
                       <a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta</a>
                       {record.verification_note && <p className="mt-1 text-gray-400">{record.verification_note}</p>}
+                      {record.status === "pending_verification" && <form action={verifyFundingRecord} className="mt-3 space-y-2 border-t border-white/10 pt-3">
+                        <input type="hidden" name="record_id" value={record.id} />
+                        <label className="block text-xs text-gray-300">Nota verifica (facoltativa)<input name="verification_note" maxLength={1000} className={field} placeholder="Controllato su estratto conto / accredito effettivo" /></label>
+                        <p className="text-xs text-yellow-300">Conferma solo dopo aver verificato l'accredito reale sul conto o presso il gestore del pagamento. Aprire la ricevuta non basta.</p>
+                        <button type="submit" className={button}>CONFERMA FINANZIAMENTO VERIFICATO</button>
+                      </form>}
                     </div>)}</div>
                   </section>}
 
