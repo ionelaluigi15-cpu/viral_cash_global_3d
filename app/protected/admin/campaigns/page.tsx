@@ -67,7 +67,7 @@ async function verifyFundingRecord(formData: FormData) {
   const recordId = String(formData.get("record_id") ?? "");
   const note = String(formData.get("verification_note") ?? "").trim();
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId) || note.length > 1000) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId) || note.length < 20 || note.length > 1000) {
     redirect(`${PATH}?result=verification_invalid`);
   }
 
@@ -114,7 +114,7 @@ async function submitFundingEvidence(formData: FormData) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaignId) ||
       !/^\d+(\.\d{1,2})?$/.test(rawAmount) || !Number.isFinite(amount) ||
       amount <= 0 || amount > 10000000 ||
-      paymentReference.length < 3 || paymentReference.length > 200 ||
+      paymentReference.length < 6 || paymentReference.length > 200 || ["nulla", "test", "prova", "demo", "n/a", "na"].includes(paymentReference.toLowerCase()) ||
       !(evidenceFile instanceof File) || evidenceFile.size <= 0 || evidenceFile.size > 10 * 1024 * 1024 ||
       !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(evidenceFile.type)) {
     redirect(`${PATH}?result=funding_invalid`);
@@ -219,12 +219,12 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
     error: { text: "Salvataggio non riuscito.", tone: "text-red-200 bg-red-950" },
     invalid: { text: "Controlla i dati inseriti.", tone: "text-red-200 bg-red-950" },
     funding_required: { text: "Attivazione rifiutata: il finanziamento non è verificato.", tone: "text-yellow-200 bg-yellow-950" },
-    funding_invalid: { text: "Dati non validi. Carica PDF, JPG, PNG o WEBP fino a 10 MB e controlla importo e riferimento.", tone: "text-red-200 bg-red-950" },
+    funding_invalid: { text: "Dati non validi. Carica PDF, JPG, PNG o WEBP fino a 10 MB e inserisci un riferimento reale (non test/demo).", tone: "text-red-200 bg-red-950" },
     funding_amount: { text: "La prova deve coprire almeno l'intero budget della campagna non ancora finanziata.", tone: "text-yellow-200 bg-yellow-950" },
     funding_error: { text: "Non è stato possibile registrare la prova del finanziamento.", tone: "text-red-200 bg-red-950" },
     funding_upload_error: { text: "Caricamento non riuscito. Verifica formato, dimensione e riprova.", tone: "text-red-200 bg-red-950" },
     funding_submitted: { text: "Documentazione registrata. Stato: in attesa di verifica amministrativa. La campagna non è stata attivata.", tone: "text-green-300 bg-green-950" },
-    verification_invalid: { text: "Identificativo o nota di verifica non validi.", tone: "text-red-200 bg-red-950" },
+    verification_invalid: { text: "Inserisci una nota di verifica dettagliata (almeno 20 caratteri).", tone: "text-red-200 bg-red-950" },
     verification_error: { text: "Verifica non completata. Controlla che il documento sia ancora in attesa e che il budget non sia già finanziato.", tone: "text-red-200 bg-red-950" },
     verified: { text: "Finanziamento verificato e registrato. La campagna resta comunque in attesa: l'attivazione è un passaggio separato.", tone: "text-green-300 bg-green-950" },
     rejection_invalid: { text: "Inserisci una motivazione di almeno 3 caratteri.", tone: "text-red-200 bg-red-950" },
@@ -290,7 +290,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                       {record.verification_note && <p className="mt-1 text-gray-400">{record.verification_note}</p>}
                       {record.status === "pending_verification" && <><form action={verifyFundingRecord} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                         <input type="hidden" name="record_id" value={record.id} />
-                        <label className="block text-xs text-gray-300">Nota verifica (facoltativa)<input name="verification_note" maxLength={1000} className={field} placeholder="Controllato su estratto conto / accredito effettivo" /></label>
+                        <label className="block text-xs text-gray-300">Nota verifica obbligatoria (minimo 20 caratteri)<input name="verification_note" required minLength={20} maxLength={1000} className={field} placeholder="Indica dove e come hai verificato l'accredito reale" /></label>
                         <p className="text-xs text-yellow-300">Conferma solo dopo aver verificato l'accredito reale sul conto o presso il gestore del pagamento. Aprire la ricevuta non basta.</p>
                         <button type="submit" className={button}>CONFERMA FINANZIAMENTO VERIFICATO</button>
                       </form>
