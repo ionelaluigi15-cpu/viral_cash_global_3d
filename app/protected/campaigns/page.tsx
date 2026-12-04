@@ -24,6 +24,13 @@ async function participate(formData: FormData) {
   }
 
   const campaignId = formData.get("campaign_id");
+  const proofUrl = String(formData.get("proof_url") ?? "").trim();
+  const proofNote = String(formData.get("proof_note") ?? "").trim();
+  let parsedProof: URL | null = null;
+  try { parsedProof = new URL(proofUrl); } catch { parsedProof = null; }
+  if (!parsedProof || parsedProof.protocol !== "https:" || proofNote.length < 10 || proofNote.length > 2000) {
+    redirect("/protected/campaigns?result=invalid_proof");
+  }
 
   if (
     typeof campaignId !== "string" ||
@@ -51,6 +58,9 @@ async function participate(formData: FormData) {
       action_type: "participation",
       status: "pending",
       reward_amount: 0,
+      proof_url: proofUrl,
+      proof_note: proofNote,
+      submitted_at: new Date().toISOString(),
     });
 
   if (insertError) {
@@ -112,6 +122,7 @@ export default async function CampaignsPage({
     duplicate: "Hai già partecipato a questa campagna.",
     unavailable: "Campagna non disponibile.",
     error: "Operazione non riuscita. Riprova.",
+    invalid_proof: "Inserisci un link HTTPS alla prova e una descrizione di almeno 10 caratteri.",
   };
 
   return (
@@ -218,19 +229,18 @@ export default async function CampaignsPage({
                         : "Candidatura in attesa"}
                     </div>
                   ) : (
-                    <form action={participate}>
-                      <input
-                        type="hidden"
-                        name="campaign_id"
-                        value={campaign.id}
-                      />
-
-                      <button
-                        type="submit"
-                        className="mt-6 w-full rounded-xl bg-[#d9b568] py-3 font-bold text-black hover:bg-[#e8c982]"
-                      >
-                        PARTECIPA
-                      </button>
+                    <form action={participate} className="mt-6 space-y-3">
+                      <input type="hidden" name="campaign_id" value={campaign.id} />
+                      <label className="block text-sm text-gray-300">
+                        Link HTTPS alla prova dell'attività
+                        <input name="proof_url" type="url" required placeholder="https://..." className="mt-2 w-full rounded-xl border border-[#d9b568]/30 bg-[#08090d] p-3 text-white" />
+                      </label>
+                      <label className="block text-sm text-gray-300">
+                        Descrivi cosa hai completato
+                        <textarea name="proof_note" required minLength={10} maxLength={2000} rows={3} placeholder="Descrivi l'attività svolta..." className="mt-2 w-full rounded-xl border border-[#d9b568]/30 bg-[#08090d] p-3 text-white" />
+                      </label>
+                      <p className="text-xs text-gray-500">La candidatura resta in attesa finché un amministratore non verifica la prova. L'invio non accredita denaro automaticamente.</p>
+                      <button type="submit" className="w-full rounded-xl bg-[#d9b568] py-3 font-bold text-black hover:bg-[#e8c982]">INVIA PROVA E CANDIDATURA</button>
                     </form>
                   )}
                 </article>
