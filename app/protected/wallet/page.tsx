@@ -38,6 +38,7 @@ export default async function WalletPage() {
           <p className="tracking-[0.3em] text-sm text-[#d9b568]">VIRAL CASH GLOBAL</p>
           <h1 className="mt-3 text-4xl font-bold">GLOBAL <span className="text-[#d9b568]">PAYOUT CENTER</span></h1>
           <p className="mt-3 text-gray-400">Richieste di prelievo e storico pagamenti.</p>
+          <p className="mt-2 text-xs text-gray-500">Account collegato al wallet: <span className="text-gray-300">{user.email ?? "Email non disponibile"}</span></p>
         </header>
 
         {walletResult.error || requestsResult.error ? (
