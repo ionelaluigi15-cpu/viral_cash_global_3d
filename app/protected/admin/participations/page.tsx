@@ -116,7 +116,7 @@ export default async function ParticipationsPage({
   const { data, error } = await supabase
     .from("campaign_participations")
     .select(
-      "id,campaign_id,user_id,status,reward_amount,created_at"
+      "id,campaign_id,user_id,status,reward_amount,proof_url,proof_note,submitted_at,created_at"
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -300,6 +300,19 @@ export default async function ParticipationsPage({
                     <p className="mt-3 break-all text-xs text-gray-400">
                       Utente: {row.user_id}
                     </p>
+
+                    <div className="mt-4 rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4">
+                      <p className="text-sm font-semibold text-[#d9b568]">Prova inviata dall'utente</p>
+                      {row.proof_url ? (
+                        <>
+                          <a href={row.proof_url} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm text-blue-300 underline">Apri prova HTTPS</a>
+                          <p className="mt-2 whitespace-pre-wrap text-sm text-gray-300">{row.proof_note || "Nessuna descrizione fornita."}</p>
+                          {row.submitted_at && <p className="mt-2 text-xs text-gray-500">Inviata: {new Date(row.submitted_at).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</p>}
+                        </>
+                      ) : (
+                        <p className="mt-2 text-sm text-red-300">Prova mancante: approvazione bloccata.</p>
+                      )}
+                    </div>
 
                     <div className="mt-4 rounded-xl border border-[#d9b568]/20 bg-[#08090d] p-4">
                       <p className="text-sm text-gray-400">
