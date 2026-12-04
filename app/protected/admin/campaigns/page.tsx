@@ -152,6 +152,7 @@ type Campaign = {
 type FundingRecord = {
   id: string; amount: number; payment_reference: string; evidence_url: string;
   status: string; submitted_at: string; verification_note: string | null;
+  submitted_by: string; verified_by: string | null; verified_at: string | null;
 };
 
 function CampaignForm({ campaign }: { campaign?: Campaign }) {
@@ -186,7 +187,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
   const campaignIds = (campaigns ?? []).map((c) => c.id);
   const { data: fundingRecords } = campaignIds.length
     ? await supabase.from("campaign_funding_records")
-        .select("id,campaign_id,amount,payment_reference,evidence_url,status,submitted_at,verification_note")
+        .select("id,campaign_id,amount,payment_reference,evidence_url,status,submitted_at,verification_note,submitted_by,verified_by,verified_at")
         .in("campaign_id", campaignIds).order("submitted_at", { ascending: false })
     : { data: [] as (FundingRecord & { campaign_id: string })[] };
 
@@ -256,8 +257,12 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
                     <div className="space-y-3">{records.map((record) => <div key={record.id} className="rounded-lg bg-[#08090d] p-3 text-sm">
                       <p>Importo dichiarato: <strong>€ {Number(record.amount).toFixed(2)}</strong></p>
                       <p className="break-all">Riferimento: {record.payment_reference}</p>
+                      <p className="text-xs text-gray-400">Registrata: {new Date(record.submitted_at).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</p>
+                      <p className="break-all text-xs text-gray-500">Inserita dall'amministratore: {record.submitted_by}</p>
                       <p>Stato: <strong className={record.status === "verified" ? "text-green-400" : record.status === "rejected" ? "text-red-400" : "text-yellow-300"}>{record.status === "pending_verification" ? "In attesa di verifica" : record.status === "verified" ? "Verificato" : "Rifiutato"}</strong></p>
                       <a href={record.evidence_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[#d9b568] underline">Apri ricevuta</a>
+                      {record.verified_at && <p className="mt-2 text-xs text-gray-400">Esito registrato: {new Date(record.verified_at).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}</p>}
+                      {record.verified_by && <p className="break-all text-xs text-gray-500">Operazione eseguita dall'amministratore: {record.verified_by}</p>}
                       {record.verification_note && <p className="mt-1 text-gray-400">{record.verification_note}</p>}
                       {record.status === "pending_verification" && <><form action={verifyFundingRecord} className="mt-3 space-y-2 border-t border-white/10 pt-3">
                         <input type="hidden" name="record_id" value={record.id} />
