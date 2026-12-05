@@ -1,12 +1,14 @@
 
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import {
   Wallet,
   TrendingUp,
   Activity,
   Megaphone,
+  FlaskConical,
 } from "lucide-react";
 
 export default async function ProtectedPage() {
