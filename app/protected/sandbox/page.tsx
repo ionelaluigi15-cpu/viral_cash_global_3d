@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 
 const PATH = "/protected/sandbox";
@@ -50,12 +51,13 @@ async function submitFundingTest(formData: FormData) {
 
 async function reviewFunding(formData: FormData) {
   "use server";
-  const { supabase, isAdmin } = await context();
+  const { isAdmin } = await context();
   if (!isAdmin) redirect("/protected");
+  const adminClient = createAdminClient();
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
   const note = String(formData.get("note") ?? "").trim();
-  const { error } = await supabase.rpc("review_sandbox_funding", { p_id: id, p_status: status, p_note: note });
+  const { error } = await adminClient.rpc("review_sandbox_funding", { p_id: id, p_status: status, p_note: note });
   if (error) redirect(PATH + "?result=review_error");
   revalidatePath(PATH);
   redirect(PATH + "?result=reviewed");
@@ -63,12 +65,13 @@ async function reviewFunding(formData: FormData) {
 
 async function reviewParticipation(formData: FormData) {
   "use server";
-  const { supabase, isAdmin } = await context();
+  const { isAdmin } = await context();
   if (!isAdmin) redirect("/protected");
+  const adminClient = createAdminClient();
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
   const note = String(formData.get("note") ?? "").trim();
-  const { error } = await supabase.rpc("review_sandbox_campaign_submission", { p_id: id, p_status: status, p_note: note });
+  const { error } = await adminClient.rpc("review_sandbox_campaign_submission", { p_id: id, p_status: status, p_note: note });
   if (error) redirect(PATH + "?result=review_error");
   revalidatePath(PATH);
   redirect(PATH + "?result=reviewed");
