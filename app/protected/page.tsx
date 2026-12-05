@@ -143,7 +143,7 @@ export default async function ProtectedPage() {
           </div>
         )}
 
-        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+        <Link href="/protected/sandbox" className="mb-6 flex items-center justify-between rounded-2xl border border-[#d9b568]/30 bg-[#11141b] p-5 hover:border-[#d9b568]">\n          <span><strong className="text-[#d9b568]">SANDBOX LAB</strong><span className="mt-1 block text-sm text-gray-400">Testa finanziamenti e candidature senza denaro reale</span></span>\n          <FlaskConical className="text-[#d9b568]" />\n        </Link>\n\n        <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {cards.map((card) => (
             <div
               key={card.title}
