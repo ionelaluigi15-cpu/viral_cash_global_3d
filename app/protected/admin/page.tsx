@@ -63,6 +63,13 @@ export default async function AdminPage() {
       active: true,
     },
     {
+      title: "Sandbox Lab",
+      description: "Revisione candidature e test simulati senza accrediti",
+      icon: ShieldCheck,
+      href: "/protected/sandbox",
+      active: true,
+    },
+    {
       title: "Wallet",
       description: "Controllo dei saldi e delle transazioni",
       icon: Wallet,
