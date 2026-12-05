@@ -51,29 +51,69 @@ async function submitFundingTest(formData: FormData) {
 
 async function reviewFunding(formData: FormData) {
   "use server";
-  const { isAdmin } = await context();
+  const { user, isAdmin } = await context();
   if (!isAdmin) redirect("/protected");
-  const adminClient = createAdminClient();
+
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
   const note = String(formData.get("note") ?? "").trim();
-  const { error } = await adminClient.rpc("review_sandbox_funding", { p_id: id, p_status: status, p_note: note });
-  if (error) redirect(PATH + "?result=review_error");
+  const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!validId.test(id) || !["simulated_verified", "simulated_rejected"].includes(status) || note.length < 5 || note.length > 1000) {
+    redirect(PATH + "?result=review_error");
+  }
+
+  const adminClient = createAdminClient();
+  const { data, error } = await adminClient
+    .from("sandbox_funding_submissions")
+    .update({
+      status,
+      admin_note: note,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) redirect(PATH + "?result=review_error");
   revalidatePath(PATH);
+  revalidatePath("/protected/admin");
   redirect(PATH + "?result=reviewed");
 }
 
 async function reviewParticipation(formData: FormData) {
   "use server";
-  const { isAdmin } = await context();
+  const { user, isAdmin } = await context();
   if (!isAdmin) redirect("/protected");
-  const adminClient = createAdminClient();
+
   const id = String(formData.get("id") ?? "");
   const status = String(formData.get("status") ?? "");
   const note = String(formData.get("note") ?? "").trim();
-  const { error } = await adminClient.rpc("review_sandbox_campaign_submission", { p_id: id, p_status: status, p_note: note });
-  if (error) redirect(PATH + "?result=review_error");
+  const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!validId.test(id) || !["simulated_approved", "simulated_rejected"].includes(status) || note.length < 5 || note.length > 1000) {
+    redirect(PATH + "?result=review_error");
+  }
+
+  const adminClient = createAdminClient();
+  const { data, error } = await adminClient
+    .from("sandbox_campaign_submissions")
+    .update({
+      status,
+      review_note: note,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) redirect(PATH + "?result=review_error");
   revalidatePath(PATH);
+  revalidatePath("/protected/admin");
   redirect(PATH + "?result=reviewed");
 }
 
