@@ -41,7 +41,7 @@ async function submitFundingTest(formData: FormData) {
   const amount = Number(rawAmount);
   const reference = String(formData.get("reference") ?? "").trim();
   const note = String(formData.get("note") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(campaignId) || !/^\\d+(\\.\\d{1,2})?$/.test(rawAmount) || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || reference.length < 3 || reference.length > 200 || note.length < 5 || note.length > 1000) redirect(PATH + "?result=invalid_funding");
+  if (!/^[0-9a-f-]{36}$/i.test(campaignId) || !/^\d+(\.\d{1,2})?$/.test(rawAmount) || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || reference.length < 3 || reference.length > 200 || note.length < 5 || note.length > 1000) redirect(PATH + "?result=invalid_funding");
   const { error } = await supabase.from("sandbox_funding_submissions").insert({ campaign_id: campaignId, submitted_by: user.id, simulated_amount: amount, simulated_reference: reference, simulated_evidence_note: note });
   if (error) redirect(PATH + "?result=funding_error");
   revalidatePath(PATH);
