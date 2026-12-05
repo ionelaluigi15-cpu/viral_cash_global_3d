@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { ArrowLeft, Megaphone, FileText } from "lucide-react";
 
@@ -63,7 +64,8 @@ async function saveCampaign(formData: FormData) {
 
 async function verifyFundingRecord(formData: FormData) {
   "use server";
-  const { supabase } = await requireAdmin();
+  const { user } = await requireAdmin();
+  const adminClient = createAdminClient();
   const recordId = String(formData.get("record_id") ?? "");
   const note = String(formData.get("verification_note") ?? "").trim();
 
@@ -71,8 +73,9 @@ async function verifyFundingRecord(formData: FormData) {
     redirect(`${PATH}?result=verification_invalid`);
   }
 
-  const { error } = await supabase.rpc("verify_campaign_funding_record", {
+  const { error } = await adminClient.rpc("verify_campaign_funding_record", {
     p_record_id: recordId,
+    p_admin_id: user.id,
     p_note: note || null
   });
   if (error) redirect(`${PATH}?result=verification_error`);
@@ -84,7 +87,8 @@ async function verifyFundingRecord(formData: FormData) {
 
 async function rejectFundingRecord(formData: FormData) {
   "use server";
-  const { supabase } = await requireAdmin();
+  const { user } = await requireAdmin();
+  const adminClient = createAdminClient();
   const recordId = String(formData.get("record_id") ?? "");
   const note = String(formData.get("rejection_note") ?? "").trim();
 
@@ -92,8 +96,9 @@ async function rejectFundingRecord(formData: FormData) {
     redirect(`${PATH}?result=rejection_invalid`);
   }
 
-  const { error } = await supabase.rpc("reject_campaign_funding_record", {
+  const { error } = await adminClient.rpc("reject_campaign_funding_record", {
     p_record_id: recordId,
+    p_admin_id: user.id,
     p_note: note
   });
   if (error) redirect(`${PATH}?result=rejection_error`);
