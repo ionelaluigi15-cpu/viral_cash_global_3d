@@ -32,11 +32,22 @@ async function saveCampaign(formData: FormData) {
   const status = String(formData.get("status") ?? "");
   const rawReward = String(formData.get("reward") ?? "");
   const reward = Number(rawReward);
+  const rawBudget = String(formData.get("budget_total") ?? "");
+  const budgetTotal = Number(rawBudget);
+  const rawMaxParticipants = String(formData.get("max_participants") ?? "");
+  const maxParticipants = Number(rawMaxParticipants);
+  const campaignRules = String(formData.get("campaign_rules") ?? "").trim();
 
   if (!title || title.length > 200 || description.length > 5000 ||
       !platforms.includes(platform) || !statuses.includes(status) ||
-      !/^\d+(\.\d{1,2})?$/.test(rawReward) || !Number.isFinite(reward) ||
-      reward < 0 || reward > 100000) redirect(`${PATH}?result=invalid`);
+      !/^\\d+(\\.\\d{1,2})?$/.test(rawReward) || !Number.isFinite(reward) ||
+      reward < 0 || reward > 100000 ||
+      !/^\\d+(\\.\\d{1,2})?$/.test(rawBudget) || !Number.isFinite(budgetTotal) ||
+      budgetTotal <= 0 || budgetTotal > 10000000 ||
+      !/^\\d+$/.test(rawMaxParticipants) || !Number.isInteger(maxParticipants) ||
+      maxParticipants < 1 || maxParticipants > 100000 ||
+      campaignRules.length < 10 || campaignRules.length > 5000 ||
+      reward * maxParticipants > budgetTotal) redirect(`${PATH}?result=invalid`);
 
   if (id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     redirect(`${PATH}?result=invalid`);
@@ -49,7 +60,12 @@ async function saveCampaign(formData: FormData) {
     if (fundingError || !existing?.budget_funded) redirect(`${PATH}?result=funding_required`);
   }
 
-  const payload = { title, description, platform, reward, status };
+  const payload = {
+    title, description, platform, reward, status,
+    budget_total: budgetTotal,
+    max_participants: maxParticipants,
+    campaign_rules: campaignRules
+  };
   const query = id
     ? supabase.from("campaigns").update(payload).eq("id", id)
     : supabase.from("campaigns").insert(payload);
@@ -167,6 +183,7 @@ type Campaign = {
   id: string; title: string; description: string | null; platform: string;
   reward: number; status: string; budget_total: number | null;
   max_participants: number | null; slots_filled: number; budget_funded: boolean;
+  campaign_rules: string | null;
   funding_reference: string | null;
 };
 
@@ -185,6 +202,10 @@ function CampaignForm({ campaign }: { campaign?: Campaign }) {
       <label className="block">Descrizione<textarea name="description" rows={4} maxLength={5000} defaultValue={campaign?.description ?? ""} className={field} /></label>
       <label className="block">Piattaforma<select name="platform" defaultValue={campaign?.platform ?? "Instagram"} className={field}>{platforms.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
       <label className="block">Ricompensa prevista (€)<input name="reward" type="number" min="0" max="100000" step="0.01" required defaultValue={campaign?.reward ?? 0} className={field} /></label>
+      <label className="block">Budget massimo (€)<input name="budget_total" type="number" min="0.01" max="10000000" step="0.01" required defaultValue={campaign?.budget_total ?? ""} className={field} /></label>
+      <label className="block">Numero massimo partecipanti<input name="max_participants" type="number" min="1" max="100000" step="1" required defaultValue={campaign?.max_participants ?? ""} className={field} /></label>
+      <label className="block">Regole della campagna<textarea name="campaign_rules" rows={4} minLength={10} maxLength={5000} required defaultValue={campaign?.campaign_rules ?? ""} className={field} /></label>
+      <p className="text-sm text-yellow-300">Il budget deve coprire tutte le ricompense previste. La campagna viene salvata in attesa e non può essere attivata senza verifica del finanziamento.</p>
       <label className="block">Stato campagna<select name="status" defaultValue={campaign?.status ?? "pending"} className={field}>
         <option value="pending">In attesa</option>
         <option value="active" disabled={!canActivate}>Attiva{!canActivate ? " — finanziamento non verificato" : ""}</option>
@@ -202,7 +223,7 @@ export default async function AdminCampaignsPage({ searchParams }: { searchParam
   const { result } = await searchParams;
 
   const { data: campaigns, error } = await supabase.from("campaigns")
-    .select("id,title,description,platform,reward,status,budget_total,max_participants,slots_filled,budget_funded,funding_reference")
+    .select("id,title,description,platform,reward,status,budget_total,max_participants,slots_filled,budget_funded,funding_reference,campaign_rules")
     .order("created_at", { ascending: false });
 
   const campaignIds = (campaigns ?? []).map((c) => c.id);
