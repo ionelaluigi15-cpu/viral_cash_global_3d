@@ -40,11 +40,11 @@ async function saveCampaign(formData: FormData) {
 
   if (!title || title.length > 200 || description.length > 5000 ||
       !platforms.includes(platform) || !statuses.includes(status) ||
-      !/^\\d+(\\.\\d{1,2})?$/.test(rawReward) || !Number.isFinite(reward) ||
+      !/^\d+(\.\d{1,2})?$/.test(rawReward) || !Number.isFinite(reward) ||
       reward < 0 || reward > 100000 ||
-      !/^\\d+(\\.\\d{1,2})?$/.test(rawBudget) || !Number.isFinite(budgetTotal) ||
+      !/^\d+(\.\d{1,2})?$/.test(rawBudget) || !Number.isFinite(budgetTotal) ||
       budgetTotal <= 0 || budgetTotal > 10000000 ||
-      !/^\\d+$/.test(rawMaxParticipants) || !Number.isInteger(maxParticipants) ||
+      !/^\d+$/.test(rawMaxParticipants) || !Number.isInteger(maxParticipants) ||
       maxParticipants < 1 || maxParticipants > 100000 ||
       campaignRules.length < 10 || campaignRules.length > 5000 ||
       reward * maxParticipants > budgetTotal) redirect(`${PATH}?result=invalid`);
