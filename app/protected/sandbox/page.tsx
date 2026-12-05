@@ -2,7 +2,6 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 
 const PATH = "/protected/sandbox";
@@ -51,7 +50,7 @@ async function submitFundingTest(formData: FormData) {
 
 async function reviewFunding(formData: FormData) {
   "use server";
-  const { user, isAdmin } = await context();
+  const { supabase, user, isAdmin } = await context();
   if (!isAdmin) redirect("/protected");
 
   const id = String(formData.get("id") ?? "");
@@ -63,8 +62,7 @@ async function reviewFunding(formData: FormData) {
     redirect(PATH + "?result=review_error");
   }
 
-  const adminClient = createAdminClient();
-  const { data, error } = await adminClient
+  const { data, error } = await supabase
     .from("sandbox_funding_submissions")
     .update({
       status,
@@ -97,8 +95,7 @@ async function reviewParticipation(formData: FormData) {
     redirect(PATH + "?result=review_error");
   }
 
-  const adminClient = createAdminClient();
-  const { data, error } = await adminClient
+  const { data, error } = await supabase
     .from("sandbox_campaign_submissions")
     .update({
       status,
