@@ -30,9 +30,14 @@ export function SignUpForm({
 
 const handleSignUp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const supabase = createClient();
     setIsLoading(true);
     setError(null);
+
+    if (password.length < 12) {
+      setError("Password should be at least 12 characters.");
+      setIsLoading(false);
+      return;
+    }
 
     if (password !== repeatPassword) {
       setError("Passwords do not match");
@@ -41,6 +46,7 @@ const handleSignUp = async (e: FormEvent<HTMLFormElement>) => {
     }
 
     try {
+      const supabase = createClient();
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -86,6 +92,7 @@ const handleSignUp = async (e: FormEvent<HTMLFormElement>) => {
                   id="password"
                   type="password"
                   required
+                  minLength={12}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -98,6 +105,7 @@ const handleSignUp = async (e: FormEvent<HTMLFormElement>) => {
                   id="repeat-password"
                   type="password"
                   required
+                  minLength={12}
                   value={repeatPassword}
                   onChange={(e) => setRepeatPassword(e.target.value)}
                 />
