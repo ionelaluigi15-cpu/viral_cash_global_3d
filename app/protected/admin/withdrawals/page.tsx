@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { WithdrawalReviewActions } from "@/components/admin/withdrawal-review-actions";
 
 const labels: Record<string, string> = {
   pending: "In attesa di verifica",
@@ -50,6 +51,7 @@ export default async function AdminWithdrawalsPage() {
               <p className="mt-1 break-all text-xs text-gray-500">Utente: {row.user_id}</p>
               <p className="mt-1 text-xs text-gray-500">{new Date(row.created_at).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}</p>
               {row.admin_note && <p className="mt-3 text-sm text-gray-400">Nota: {row.admin_note}</p>}
+              <WithdrawalReviewActions requestId={row.id} status={row.status} />
             </article>)}
           </section>
         </>}
