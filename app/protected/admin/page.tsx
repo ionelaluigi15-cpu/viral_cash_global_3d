@@ -77,6 +77,13 @@ export default async function AdminPage() {
       active: true,
     },
     {
+      title: "Richieste di prelievo",
+      description: "Revisione amministrativa e storico delle richieste",
+      icon: Wallet,
+      href: "/protected/admin/withdrawals",
+      active: true,
+    },
+    {
       title: "Premi e ricompense",
       description: "Gestione degli accrediti delle campagne",
       icon: Trophy,
@@ -280,9 +287,9 @@ export default async function AdminPage() {
           </p>
 
           <p className="mt-3 text-sm text-gray-400">
-            Il modulo Wallet è in sola lettura.
-            Nessuna modifica manuale dei saldi,
-            nessun pagamento o prelievo.
+            Le richieste di prelievo possono essere prese in carico,
+            rifiutate o segnate come non riuscite. Nessun pagamento
+            viene eseguito da questo pannello.
           </p>
         </section>
 
