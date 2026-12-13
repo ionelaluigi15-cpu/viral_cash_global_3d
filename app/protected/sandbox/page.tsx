@@ -83,7 +83,7 @@ async function reviewFunding(formData: FormData) {
 
 async function reviewParticipation(formData: FormData) {
   "use server";
-  const { user, isAdmin } = await context();
+  const { supabase, user, isAdmin } = await context();
   if (!isAdmin) redirect("/protected");
 
   const id = String(formData.get("id") ?? "");
