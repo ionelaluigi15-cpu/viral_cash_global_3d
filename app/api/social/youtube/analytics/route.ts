@@ -77,7 +77,13 @@ export async function GET() {
     const shouldRefresh = !vault.encrypted_access_token || expiry <= Date.now() + 90_000;
 
     if (shouldRefresh) {
-      const refreshToken = decryptSocialToken(vault.encrypted_refresh_token);
+      let refreshToken: string;
+      try {
+        refreshToken = decryptSocialToken(vault.encrypted_refresh_token);
+      } catch {
+        console.error("YouTube refresh token cannot be decrypted with the active encryption key.");
+        return json({ error: "youtube_reauthorization_required" }, 409);
+      }
       const refreshResponse = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -123,7 +129,12 @@ export async function GET() {
         return json({ error: "token_persistence_failed" }, 500);
       }
     } else {
-      accessToken = decryptSocialToken(vault.encrypted_access_token);
+      try {
+        accessToken = decryptSocialToken(vault.encrypted_access_token);
+      } catch {
+        console.error("YouTube access token cannot be decrypted with the active encryption key.");
+        return json({ error: "youtube_reauthorization_required" }, 409);
+      }
     }
 
     const channelResponse = await fetch(
