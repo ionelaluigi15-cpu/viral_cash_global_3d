@@ -2,6 +2,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { timingSafeEqual } from "node:crypto";
+import { encryptSocialToken } from "@/lib/social-token-crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -175,51 +176,107 @@ export async function GET(request: NextRequest) {
       return finish("channel_not_found");
     }
 
-    const supabaseUrl =
-  process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-const serviceRoleKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!supabaseUrl || !serviceRoleKey) {
-  return finish("database_configuration_error");
-}
-
-const admin = createAdminClient(
-  supabaseUrl,
-  serviceRoleKey,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  }
-);
-
-const { error: saveError } = await admin
-  .from("social_accounts")
-  .upsert(
-    {
-      user_id: user.id,
-      platform: "YouTube",
-      username: channel.snippet.title,
-      status: "connected",
-    },
-    {
-      onConflict: "user_id,platform",
+    if (!supabaseUrl || !serviceRoleKey) {
+      return finish("database_configuration_error");
     }
-  );
 
-if (saveError) {
-  console.error(
-    "YouTube database error:",
-    saveError.code
-  );
+    const admin = createAdminClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    });
 
-  return finish("database_error");
-}
+    // Keep an existing refresh token when Google does not issue a new one.
+    const { data: existingToken, error: existingTokenError } = await admin
+      .from("social_oauth_tokens")
+      .select("encrypted_refresh_token")
+      .eq("user_id", user.id)
+      .eq("platform", "youtube")
+      .maybeSingle();
 
-return finish("connected");
+    if (existingTokenError) {
+      console.error("YouTube existing token lookup failed", {
+        code: existingTokenError.code,
+      });
+      return finish("database_error");
+    }
+
+    let encryptedAccessToken: string;
+    let encryptedRefreshToken: string | null;
+
+    try {
+      encryptedAccessToken = encryptSocialToken(tokens.access_token);
+      const refreshToken =
+        typeof tokens.refresh_token === "string" && tokens.refresh_token.length > 0
+          ? tokens.refresh_token
+          : existingToken?.encrypted_refresh_token
+            ? null
+            : null;
+
+      encryptedRefreshToken = refreshToken
+        ? encryptSocialToken(refreshToken)
+        : existingToken?.encrypted_refresh_token ?? null;
+    } catch (error) {
+      console.error("YouTube token encryption failed", {
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+      return finish("encryption_configuration_error");
+    }
+
+    const expiresAt =
+      typeof tokens.expires_in === "number" && Number.isFinite(tokens.expires_in)
+        ? new Date(Date.now() + tokens.expires_in * 1000).toISOString()
+        : null;
+
+    const { error: tokenSaveError } = await admin
+      .from("social_oauth_tokens")
+      .upsert(
+        {
+          user_id: user.id,
+          platform: "youtube",
+          encrypted_access_token: encryptedAccessToken,
+          encrypted_refresh_token: encryptedRefreshToken,
+          token_type: tokens.token_type || "Bearer",
+          scope: typeof tokens.scope === "string" ? tokens.scope : null,
+          expires_at: expiresAt,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,platform" }
+      );
+
+    if (tokenSaveError) {
+      console.error("YouTube token save failed", {
+        code: tokenSaveError.code,
+      });
+      return finish("token_storage_error");
+    }
+
+    const { error: accountSaveError } = await admin
+      .from("social_accounts")
+      .upsert(
+        {
+          user_id: user.id,
+          platform: "YouTube",
+          username: channel.snippet.title,
+          provider_account_id: String(channel.id),
+          status: "connected",
+        },
+        { onConflict: "user_id,platform" }
+      );
+
+    if (accountSaveError) {
+      console.error("YouTube account save failed", {
+        code: accountSaveError.code,
+      });
+      return finish("database_error");
+    }
+
+    return finish("connected");
 
   } catch {
     return finish("unexpected_error");
