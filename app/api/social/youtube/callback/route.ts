@@ -214,9 +214,7 @@ export async function GET(request: NextRequest) {
       const refreshToken =
         typeof tokens.refresh_token === "string" && tokens.refresh_token.length > 0
           ? tokens.refresh_token
-          : existingToken?.encrypted_refresh_token
-            ? null
-            : null;
+          : null;
 
       encryptedRefreshToken = refreshToken
         ? encryptSocialToken(refreshToken)
