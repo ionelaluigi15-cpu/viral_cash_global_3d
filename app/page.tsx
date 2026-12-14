@@ -48,7 +48,7 @@ export default function Home() {
           IL FUTURO DELLA MONETIZZAZIONE SOCIAL
         </p>
 
-        <h1 className="w-full max-w-5xl break-words text-[clamp(2rem,8vw,4.5rem)] font-extrabold leading-[1.08] tracking-tight">
+        <h1 className="w-full max-w-4xl break-words text-[clamp(1.65rem,6.2vw,4.5rem)] font-extrabold leading-[1.12] tracking-tight sm:text-[clamp(2.5rem,6vw,4.5rem)]">
           TRASFORMA LA TUA
           <span className="block py-1 text-[#d9b568]">PRESENZA SOCIAL</span>
           IN OPPORTUNITÀ
