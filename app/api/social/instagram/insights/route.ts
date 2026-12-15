@@ -114,7 +114,16 @@ export async function GET() {
 
     if (!profileResult.response.ok || profileResult.payload?.error) {
       const metaError = profileResult.payload?.error;
-      console.warn("Instagram profile API request failed", { status: profileResult.response.status, code: metaError?.code, subcode: metaError?.error_subcode });
+      console.warn("Instagram profile API request failed", {
+        status: profileResult.response.status,
+        code: metaError?.code,
+        subcode: metaError?.error_subcode,
+        type: metaError?.type,
+        message: metaError?.message,
+        userTitle: metaError?.error_user_title,
+        userMessage: metaError?.error_user_msg,
+        fbtraceId: metaError?.fbtrace_id,
+      });
       return NextResponse.json({
         error: graphErrorMessage(metaError?.code, metaError?.error_subcode),
         code: metaError?.code ?? null,
