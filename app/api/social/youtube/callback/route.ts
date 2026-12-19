@@ -2,7 +2,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { timingSafeEqual } from "node:crypto";
-import { encryptSocialToken } from "@/lib/social-token-crypto";
+import { decryptSocialToken, encryptSocialToken } from "@/lib/social-token-crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -216,9 +216,24 @@ export async function GET(request: NextRequest) {
           ? tokens.refresh_token
           : null;
 
-      encryptedRefreshToken = refreshToken
-        ? encryptSocialToken(refreshToken)
-        : existingToken?.encrypted_refresh_token ?? null;
+      if (refreshToken) {
+        // A newly issued Google refresh token replaces any token encrypted
+        // with a previous key.
+        encryptedRefreshToken = encryptSocialToken(refreshToken);
+      } else if (existingToken?.encrypted_refresh_token) {
+        // Preserve an old refresh token only if the active key can decrypt it.
+        // Never mark the account connected with an unusable refresh token.
+        try {
+          decryptSocialToken(existingToken.encrypted_refresh_token);
+          encryptedRefreshToken = existingToken.encrypted_refresh_token;
+        } catch {
+          console.warn("YouTube reconnect did not return a replacement refresh token; existing token is unreadable.");
+          return finish("refresh_token_missing");
+        }
+      } else {
+        console.warn("YouTube authorization did not return an offline refresh token.");
+        return finish("refresh_token_missing");
+      }
     } catch (error) {
       console.error("YouTube token encryption failed", {
         reason: error instanceof Error ? error.message : "unknown",
