@@ -156,6 +156,47 @@ export async function GET() {
       return json({ error: "youtube_channel_mismatch" }, 409);
     }
 
+    // YouTube Analytics reports are delayed; query a closed 28-day window
+    // ending three days ago to avoid asking for unprocessed daily data.
+    const analyticsEnd = new Date();
+    analyticsEnd.setUTCDate(analyticsEnd.getUTCDate() - 3);
+    const analyticsStart = new Date(analyticsEnd);
+    analyticsStart.setUTCDate(analyticsStart.getUTCDate() - 27);
+    const toDate = (date: Date) => date.toISOString().slice(0, 10);
+    const analyticsUrl = new URL("https://youtubeanalytics.googleapis.com/v2/reports");
+    analyticsUrl.search = new URLSearchParams({
+      ids: "channel==MINE",
+      startDate: toDate(analyticsStart),
+      endDate: toDate(analyticsEnd),
+      metrics: "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost",
+    }).toString();
+
+    let analyticsRequestStatus: number | null = null;
+    let analyticsRows: unknown[] = [];
+    let analyticsHeaders: string[] = [];
+    let analyticsError: string | null = null;
+    const analyticsResponse = await fetch(analyticsUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    analyticsRequestStatus = analyticsResponse.status;
+    const analyticsPayload = await analyticsResponse.json().catch(() => null);
+    if (analyticsResponse.ok) {
+      analyticsHeaders = (analyticsPayload?.columnHeaders ?? []).map(
+        (header: { name?: string }) => String(header.name ?? "")
+      );
+      analyticsRows = Array.isArray(analyticsPayload?.rows) ? analyticsPayload.rows : [];
+    } else {
+      analyticsError =
+        analyticsPayload?.error?.errors?.[0]?.reason ??
+        analyticsPayload?.error?.status ??
+        "analytics_unavailable";
+      console.warn("YouTube Analytics report unavailable:", {
+        status: analyticsResponse.status,
+        reason: analyticsError,
+      });
+    }
+
     const uploadsPlaylistId = channel.contentDetails?.relatedPlaylists?.uploads;
     let playlistItemCount = 0;
     let playlistRequestStatus = uploadsPlaylistId ? 0 : null;
@@ -239,6 +280,15 @@ export async function GET() {
         playlistItemCount,
         videosRequestStatus,
         videosReturnedCount,
+        analyticsRequestStatus,
+        analyticsRowsReturned: analyticsRows.length,
+        analyticsError,
+      },
+      analytics: {
+        startDate: toDate(analyticsStart),
+        endDate: toDate(analyticsEnd),
+        headers: analyticsHeaders,
+        rows: analyticsRows,
       },
       fetchedAt: new Date().toISOString(),
       metricsNote:
