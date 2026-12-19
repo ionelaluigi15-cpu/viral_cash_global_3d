@@ -19,20 +19,20 @@ function getEncryptionKey() {
   return key;
 }
 
-function getDecryptionKeys() {
-  // During the migration, older YouTube tokens may have been encrypted with
-  // YOUTUBE_TOKEN_ENCRYPTION_KEY while Instagram uses SOCIAL_TOKEN_ENCRYPTION_KEY.
-  // Try both configured keys; new tokens are always encrypted with the primary key.
-  const candidates = [
-    decodeKey(process.env.SOCIAL_TOKEN_ENCRYPTION_KEY, "SOCIAL_TOKEN_ENCRYPTION_KEY"),
-    decodeKey(process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY, "YOUTUBE_TOKEN_ENCRYPTION_KEY"),
-  ].filter((key): key is Buffer => key !== null);
+function getDecryptionKeys(): Buffer[] {
+  // Support legacy YouTube tokens encrypted with the dedicated key.
+  const keys: Buffer[] = [];
+  const socialEncoded = process.env.SOCIAL_TOKEN_ENCRYPTION_KEY;
+  const youtubeEncoded = process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY;
 
-  const unique = candidates.filter(
-    (key, index) => candidates.findIndex((other) => key.equals(other)) === index
-  );
-  if (!unique.length) throw new Error("Nessuna chiave di cifratura social configurata.");
-  return unique;
+  if (socialEncoded) keys.push(decodeKey(socialEncoded, "SOCIAL_TOKEN_ENCRYPTION_KEY")!);
+  if (youtubeEncoded) {
+    const youtubeKey = decodeKey(youtubeEncoded, "YOUTUBE_TOKEN_ENCRYPTION_KEY")!;
+    if (!keys.some((key) => key.equals(youtubeKey))) keys.push(youtubeKey);
+  }
+
+  if (!keys.length) throw new Error("Nessuna chiave di cifratura social configurata.");
+  return keys;
 }
 
 export function encryptSocialToken(token: string) {
