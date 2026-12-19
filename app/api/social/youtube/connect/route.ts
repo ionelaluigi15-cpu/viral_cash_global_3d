@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
 
   googleUrl.searchParams.set(
     "scope",
-    "https://www.googleapis.com/auth/youtube.readonly"
+    "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly"
   );
 
   googleUrl.searchParams.set("access_type", "offline");
