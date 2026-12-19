@@ -30,6 +30,7 @@ const instagramErrors = new Map([
 const youtubeErrors = new Map([
   ["authorization_denied", "Autorizzazione YouTube annullata."],
   ["channel_not_found", "Nessun canale YouTube trovato per questo account Google."],
+  ["refresh_token_missing", "Google non ha fornito un nuovo token di rinnovo. Rimuovi l’accesso di VIRAL CASH GLOBAL dal tuo account Google e ripeti il collegamento per autorizzare l’accesso offline."],
   ["invalid_session", "La sessione di collegamento è scaduta. Riprova da questa pagina."],
   ["invalid_state", "La sessione di collegamento è scaduta. Riprova da questa pagina."],
   ["database_error", "Impossibile salvare il collegamento YouTube. Riprova più tardi."],
